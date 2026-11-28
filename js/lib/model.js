@@ -42,6 +42,40 @@ export function apptTotal(a) {
   return (a.items || []).reduce((s, it) => s + (Number(it.price) || 0), 0);
 }
 
+export const QTY_MAX = 99;
+export const isProductItem = (it) => !!it && it.kind === 'product';
+const money2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const qtyOf = (it) => Math.max(1, Math.round(Number(it && it.qty) || 1));
+export const unitPriceOf = (it) => (it && it.unitPrice != null ? money2(it.unitPrice) : money2((Number(it && it.price) || 0) / qtyOf(it)));
+
+export function productItem(svc, qty = 1) {
+  const unit = money2(svc.price);
+  return withQty({
+    serviceId: svc.id, kind: 'product', name: svc.name, shortName: svc.shortName || '', color: svc.color,
+    unitPrice: unit, listPrice: unit, durationMin: 0,
+  }, qty);
+}
+
+export function withQty(it, qty) {
+  const q = Math.min(QTY_MAX, Math.max(1, Math.round(Number(qty) || 1)));
+  const unit = unitPriceOf(it);
+  return { ...it, qty: q, unitPrice: unit, price: money2(unit * q) };
+}
+
+export function withUnitPrice(it, unit) {
+  const u = money2(Math.max(0, Number(unit) || 0));
+  return { ...it, unitPrice: u, price: money2(u * qtyOf(it)) };
+}
+
+export function addProduct(items, svc) {
+  const list = items || [];
+  const i = list.findIndex((it) => isProductItem(it) && it.serviceId === svc.id);
+  if (i < 0) return [...list, productItem(svc)];
+  return list.map((it, k) => (k === i ? withQty(it, qtyOf(it) + 1) : it));
+}
+
+export const itemLabel = (it) => `${(it && it.name) || ''}${qtyOf(it) > 1 ? ' × ' + qtyOf(it) : ''}`;
+
 export function paidAmount(a) {
   if (a.status !== 'paid') return 0;
   const p = a.payment;
@@ -130,12 +164,20 @@ export function needsNextAppointment(appts, clientsById, today, settings) {
 }
 
 export function apptDiscount(a) {
-  return (a.items || []).reduce((s, it) => {
-    const list = Number(it.listPrice);
-    const price = Number(it.price) || 0;
-    return s + (list > price ? list - price : 0);
-  }, 0);
+  return (a.items || []).reduce((s, it) => s + itemDiscount(it).amount, 0);
 }
+
+export function itemDiscount(it) {
+  const unitList = Number(it && it.listPrice);
+  if (!(unitList > 0)) return { list: null, amount: 0, pct: 0 };
+  const list = Math.round(unitList * Math.max(1, Math.round(Number(it.qty) || 1)) * 100) / 100;
+  const price = Number(it.price) || 0;
+  if (!(list > price)) return { list, amount: 0, pct: 0 };
+  const amount = Math.round((list - price) * 100) / 100;
+  return { list, amount, pct: Math.round((amount / list) * 10000) / 100 };
+}
+
+export const fmtPct = (n) => `${String(Math.round((Number(n) || 0) * 100) / 100)}%`;
 
 export const CALL_DAYS_DEFAULT = 2;
 

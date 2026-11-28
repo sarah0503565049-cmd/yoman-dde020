@@ -20,6 +20,7 @@ export const ICONS = {
     html`<circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none" />`,
   ],
   plus: [P('M12 5v14'), P('M5 12h14')],
+  minus: [P('M5 12h14')],
   chevronStart: [P('M9.5 5.5 16 12l-6.5 6.5')],
   chevronEnd: [P('M14.5 5.5 8 12l6.5 6.5')],
   back: [P('M4.5 12h15'), P('M13.5 6l6 6-6 6')],

@@ -1,5 +1,5 @@
 
-const CACHE = 'torim-v14';
+const CACHE = 'torim-v15';
 const CORE = [
   './',
   'index.html',

@@ -1,5 +1,8 @@
 
 import { isYmd, todayYmd, fmtDate } from './time.js';
+import { itemDiscount, itemLabel, fmtPct } from './model.js';
+
+const fmtNum = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
 
 export const GROW_METHODS = ['אשראי', 'ביט'];
 
@@ -48,9 +51,12 @@ export function invoiceLines(a, clientName) {
   const lines = [
     { key: 'client', label: 'לקוח/ה', value: clientName || '', copy: clientName || '' },
     { key: 'date', label: 'תאריך התשלום', value: day ? fmtDate(day) : '', copy: day ? fmtDate(day) : '' },
-    ...((a && a.items) || []).map((it, i) => ({
-      key: 'item' + i, label: 'פריט', value: it.name, copy: it.name, price: Number(it.price) || 0,
-    })),
+    ...((a && a.items) || []).flatMap((it, i) => {
+      const d = itemDiscount(it);
+      const row = { key: 'item' + i, label: 'פריט', value: itemLabel(it), copy: it.name, price: Number(it.price) || 0 };
+      if (!(d.amount > 0)) return [row];
+      return [row, { key: 'disc' + i, label: 'הנחה', value: `${fmtPct(d.pct)} ממחיר ${fmtNum(d.list)} ₪`, copy: String(d.pct) }];
+    }),
     { key: 'amount', label: 'סכום', value: amount, copy: String(amount), money: true },
   ];
   if (tip > 0) lines.push({ key: 'tip', label: 'טיפ', value: tip, copy: String(tip), money: true });

@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import {
   Page, Section, Card, Button, TextButton, TextInput, IconButton, Chip, Chips, Notice, Empty, Loader, Sheet, Field, NumberInput, TextArea,
-  StatusBadge, Tag, Dot, Money, Toggle, Select, fmtMoney, toast, askSheet, confirmSheet,
+  StatusBadge, Tag, Dot, Money, Toggle, Select, fmtMoney, toast, askSheet, confirmSheet, List, Row,
 } from '../ui/bits.js';
 import { Icon } from '../ui/icons.js';
 import { useData } from '../ui/hooks.js';
@@ -10,8 +10,9 @@ import { back as routerBack, go, afterPendingPop } from '../router.js';
 import { getStore } from '../data/store.js';
 import {
   STATUS, CANCELLED_BY, FREE_REASONS, apptTotal, apptDiscount, apptEnd, findConflicts, formatPhone, callReminderOn, callDaysOf, callDate,
-  forLine,
+  forLine, addProduct, isProductItem, itemLabel,
 } from '../lib/model.js';
+import { TillLine } from './till-lines.js';
 import { expandBlocks } from '../lib/recur.js';
 import { fmtDateLong, fmtTime, fmtDuration, todayYmd } from '../lib/time.js';
 import { methodsOn, unpayWarning } from '../lib/invoices.js';
@@ -61,8 +62,12 @@ async function confirmRestore(a) {
   return pick === true;
 }
 
-function TillSheet({ open, appt, methods, growOn, onClose }) {
+function TillSheet({ open, appt, methods, growOn, products, onClose }) {
   const [method, setMethod] = useState(null);
+  const [items, setItems] = useState(appt.items || []);
+  const itemsRef = useRef(items);
+  const dirty = useRef(false);
+  const [pq, setPq] = useState('');
   const [tip, setTip] = useState(null);
   const [view, setView] = useState('till'); // till | free | grow | done
   const [doneKind, setDoneKind] = useState('paid');
@@ -73,8 +78,27 @@ function TillSheet({ open, appt, methods, growOn, onClose }) {
   const [grow, setGrow] = useState(null); // { ref, url, amount, state }
 
   useEffect(() => {
-    if (open) { setMethod(null); setTip(null); setView('till'); setReason(null); setFnote(''); setErr(''); setBusy(false); setGrow(null); }
+    if (open) {
+      setMethod(null); setTip(null); setView('till'); setReason(null); setFnote(''); setErr(''); setBusy(false); setGrow(null); setPq('');
+      setItems(appt.items || []); itemsRef.current = appt.items || []; dirty.current = false;
+    }
   }, [open]);
+
+  const saveItems = async () => {
+    if (!dirty.current) return;
+    dirty.current = false;
+    try {
+      await getStore().patchAppointment(appt.id, { items: itemsRef.current.map((it) => ({ ...it, price: Number(it.price) || 0 })) });
+    } catch (e) { dirty.current = true; throw e; }
+  };
+  const setLines = (next, now) => {
+    itemsRef.current = next;
+    dirty.current = true;
+    setItems(next);
+    if (now) saveItems().catch((e) => toast(errText(e)));
+  };
+  const total = apptTotal({ items });
+  const close = () => { saveItems().catch((e) => toast(errText(e))); onClose(); };
 
   const growRef = grow && grow.ref;
   useEffect(() => {
@@ -103,7 +127,8 @@ function TillSheet({ open, appt, methods, growOn, onClose }) {
     setBusy(true);
     setErr('');
     try {
-      const r = await syncInfo().pay({ apptId: appt.id, total: apptTotal(appt), tip: Number(tip) || 0, payments: 1, back: backUrl(window.location) });
+      await saveItems();
+      const r = await syncInfo().pay({ apptId: appt.id, total, tip: Number(tip) || 0, payments: 1, back: backUrl(window.location) });
       if (w && !w.closed) { try { w.opener = null; w.location.href = r.url; } catch { /* הכפתור "לפתוח שוב" נשאר */ } }
       setGrow({ ref: r.ref, url: r.url, amount: r.amount, state: 'waiting' });
       setView('grow');
@@ -118,6 +143,7 @@ function TillSheet({ open, appt, methods, growOn, onClose }) {
     if (!method || busy) return;
     setBusy(true);
     try {
+      await saveItems();
       await getStore().payAppointment(appt.id, { method, tip: tip || 0 });
       setDoneKind('paid');
       setView('done');
@@ -132,6 +158,7 @@ function TillSheet({ open, appt, methods, growOn, onClose }) {
     setBusy(true);
     setErr('');
     try {
+      await saveItems();
       await getStore().closeFree(appt.id, { kind: reason, note: fnote.trim() });
       setDoneKind('free');
       setView('done');
@@ -150,28 +177,33 @@ function TillSheet({ open, appt, methods, growOn, onClose }) {
     footer = html`<${Button} kind="soft" href=${grow.url} target="_blank" rel="noopener noreferrer">לפתוח שוב את דף התשלום</${Button}>
       <${Button} kind="soft" onClick=${() => setView('till')}>חזרה לקופה</${Button}>`;
   }
+  if (view === 'pick') footer = html`<${Button} kind="soft" onClick=${() => { setPq(''); setView('till'); }}>חזרה לקופה</${Button}>`;
   if (view === 'free') {
     footer = html`<${Button} disabled=${!canFree || busy} onClick=${closeFree}>סגירה</${Button}>
       <${Button} kind="soft" onClick=${() => { setErr(''); setView('till'); }}>חזרה</${Button}>`;
   }
 
-  const title = view === 'free' ? 'סגירה ללא תשלום' : view === 'grow' ? 'תשלום באשראי' : 'לקופה';
+  const title = view === 'free' ? 'סגירה ללא תשלום' : view === 'grow' ? 'תשלום באשראי' : view === 'pick' ? 'הוספת מוצר' : 'לקופה';
+  const locked = !!grow || busy;
+  const t = pq.trim().toLowerCase();
+  const found = (products || []).filter((s) => !t || s.name.toLowerCase().includes(t) || String(s.shortName || '').toLowerCase().includes(t));
+  const pick = (svc) => { setLines(addProduct(itemsRef.current, svc), true); setPq(''); setView('till'); };
 
-  return html`<${Sheet} open=${open} onClose=${onClose} title=${title} footer=${footer}>
+  return html`<${Sheet} open=${open} onClose=${close} title=${title} footer=${footer}>
     ${view === 'done' && html`<div class="till-done">
       <${Notice} icon="check" title=${doneKind === 'free' ? 'נסגר ללא תשלום' : 'נרשם ששולם'} />
-      <${Button} onClick=${() => { onClose(); go(nextApptPath(appt)); }}>לקבוע את התור הבא</${Button}>
-      <${Button} kind="soft" onClick=${onClose}>סיום</${Button}>
+      <${Button} onClick=${() => { close(); go(nextApptPath(appt)); }}>לקבוע את התור הבא</${Button}>
+      <${Button} kind="soft" onClick=${close}>סיום</${Button}>
     </div>`}
     ${view === 'till' && html`
       <div class="till-lines">
-        ${(appt.items || []).map((it) => html`<div class="ac-item">
-          <${Dot} color=${it.color} />
-          <span class="ac-item-name">${it.name}</span>
-          <${Money} value=${it.price} />
-        </div>`)}
+        ${items.map((it, i) => html`<${TillLine} key=${(it.serviceId || 'x') + ':' + i} item=${it} locked=${locked}
+          onChange=${(next, now) => setLines(items.map((x, k) => (k === i ? next : x)), now)}
+          onCommit=${() => saveItems().catch((e) => toast(errText(e)))}
+          onRemove=${isProductItem(it) ? () => setLines(items.filter((_, k) => k !== i), true) : null} />`)}
       </div>
-      <div class="till-total"><span>סה"כ</span><${Money} value=${apptTotal(appt)} /></div>
+      ${!grow && html`<${Button} kind="soft" icon="plus" disabled=${busy} onClick=${() => setView('pick')}>הוספת מוצר</${Button}>`}
+      <div class="till-total"><span>סה"כ</span><${Money} value=${total} /></div>
       <${Field} label="אמצעי תשלום">
         <${Chips}>${methods.map((m) => html`<${Chip} key=${m} active=${method === m} onClick=${() => setMethod(m)}>${m}</${Chip}>`)}</${Chips}>
       </${Field}>
@@ -181,6 +213,11 @@ function TillSheet({ open, appt, methods, growOn, onClose }) {
       ${err && html`<${Notice} kind="danger">${err}</${Notice}>`}
       ${viaGrow && html`<${TextButton} class="till-free" disabled=${busy} onClick=${pay}>נרשם ששולם בלי גרואו</${TextButton}>`}
       ${!appt.everPaid && html`<${TextButton} class="till-free" onClick=${() => setView('free')}>סגירה ללא תשלום</${TextButton}>`}`}
+    ${view === 'pick' && html`
+      <${TextInput} icon="search" value=${pq} onChange=${setPq} placeholder="חיפוש מוצר" autocomplete="off" />
+      ${found.length === 0 && html`<${Empty} text=${(products || []).length ? 'לא נמצאו מוצרים' : 'אין מוצרים ברשימת הפריטים. מוסיפים ב"עוד" ⇐ פריטים'} />`}
+      ${found.length > 0 && html`<${List}>${found.map((s) => html`<${Row} key=${s.id} start=${html`<${Dot} color=${s.color} />`} title=${s.name}
+        right=${html`<${Money} value=${s.price} />`} onClick=${() => pick(s)} />`)}</${List}>`}`}
     ${view === 'grow' && grow && html`
       <div class="till-total"><span>לתשלום</span><${Money} value=${grow.amount} /></div>
       ${grow.state === 'mismatch'
@@ -223,8 +260,8 @@ export default function ApptCard({ params }) {
   const { data, loading } = useData(async (s) => {
     const appt = await s.getAppointment(params.id);
     if (!appt) return { appt: null };
-    const [client, settings] = await Promise.all([s.getClient(appt.clientId), s.getSettings()]);
-    return { appt, client, settings };
+    const [client, settings, services] = await Promise.all([s.getClient(appt.clientId), s.getSettings(), s.listServices()]);
+    return { appt, client, settings, products: services.filter((x) => x.kind === 'product') };
   }, [params.id]);
 
   const [tillOpen, setTillOpen] = useState(false);
@@ -385,7 +422,7 @@ export default function ApptCard({ params }) {
       <div class="ac-items">
         ${(appt.items || []).map((it, i) => html`<div class="ac-item" key=${i}>
           <${Dot} color=${it.color} />
-          <span class="ac-item-name">${it.name}</span>
+          <span class="ac-item-name">${itemLabel(it)}</span>
           <${Money} value=${it.price} />
         </div>`)}
       </div>
@@ -449,6 +486,6 @@ export default function ApptCard({ params }) {
     </${Section}>`}
 
     <${CancelSheet} open=${cancelOpen} busy=${cancelBusy} onClose=${() => setCancelOpen(false)} onSubmit=${cancel} />
-    <${TillSheet} open=${tillOpen} appt=${appt} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} onClose=${() => setTillOpen(false)} />
+    <${TillSheet} open=${tillOpen} appt=${appt} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} products=${data.products} onClose=${() => setTillOpen(false)} />
   </${Page}>`;
 }

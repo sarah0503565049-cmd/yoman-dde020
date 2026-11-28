@@ -254,7 +254,7 @@ export function varsFor(appt, client, { settings = null, ...extra } = {}) {
   const v = {};
   if (client) v['שם'] = firstName(client.name);
   if (appt) {
-    v['טיפול'] = (appt.items || []).map((it) => it.name).filter(Boolean).join(' ו') || null;
+    v['טיפול'] = (appt.items || []).filter((it) => it.kind !== 'product').map((it) => it.name).filter(Boolean).join(' ו') || null;
     v['יום'] = DAY_NAMES[dow(appt.date)];
     v['תאריך'] = fmtShortDate(appt.date);
     v['שעה'] = fmtTime(appt.startMin);

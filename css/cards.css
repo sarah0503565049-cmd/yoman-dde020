@@ -41,3 +41,13 @@
 .till-free { align-self: flex-start; min-height: 48px; display: inline-flex; align-items: center; }
 
 .ac-call.is-due { background: var(--gold-tint); border-color: var(--gold-soft); }
+
+.till-line { display: flex; flex-direction: column; gap: var(--g1); padding: var(--g2) 0; border-bottom: 1px solid var(--line); }
+.till-line-head { display: flex; align-items: center; gap: var(--g2); min-height: 32px; }
+.till-line-name { flex: 1; min-width: 0; color: var(--espresso); font-weight: 600; overflow-wrap: anywhere; }
+.till-line-row { display: flex; align-items: center; gap: var(--g2); }
+.till-line-price { flex: 1; min-width: 0; }
+.till-line-sum { flex: none; min-width: 72px; text-align: end; }
+.till-line-disc { margin: 0; font-size: .95rem; color: var(--olive-deep); text-align: start; }
+.qty { flex: none; display: flex; align-items: center; gap: 4px; }
+.qty-n { min-width: 2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--espresso); }

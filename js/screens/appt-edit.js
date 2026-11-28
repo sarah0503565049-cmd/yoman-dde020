@@ -11,7 +11,7 @@ import {
   addDays, dow, DAY_NAMES, fmtDuration, fmtTime, isYmd, nowMin, timeOptions, todayYmd,
 } from '../lib/time.js';
 import {
-  apptTotal, findConflicts, formatPhone, itemsDuration, lastNextStep, returnWeeksOf, validateAppointment, FOR_MAX,
+  apptTotal, findConflicts, formatPhone, itemsDuration, lastNextStep, returnWeeksOf, validateAppointment, FOR_MAX, itemDiscount, fmtPct,
 } from '../lib/model.js';
 import { expandBlocks } from '../lib/recur.js';
 
@@ -287,7 +287,7 @@ function ApptForm({ id, query, data, backTo }) {
         <${Field} label="מחיר">
           <${NumberInput} value=${it.price} suffix="₪" onChange=${(v) => patchItem(i, { price: v })} />
           ${it.listPrice != null && (Number(it.price) || 0) !== Number(it.listPrice)
-            && html`<p class="small-hint">מחיר מחירון ${it.listPrice} ₪</p>`}
+            && html`<p class="small-hint">מחיר מחירון ${it.listPrice} ₪${itemDiscount(it).amount > 0 ? ' · הנחה ' + fmtPct(itemDiscount(it).pct) : ''}</p>`}
         </${Field}>
         <${Field} label="משך">
           <${Select} value=${it.durationMin} options=${durOpts(it.durationMin)} onChange=${(v) => patchItem(i, { durationMin: v })} />
