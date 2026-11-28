@@ -16,6 +16,8 @@ import { expandBlocks } from '../lib/recur.js';
 import { fmtDateLong, fmtTime, fmtDuration, todayYmd } from '../lib/time.js';
 import { methodsOn, unpayWarning } from '../lib/invoices.js';
 import { REVIEW_LINE } from '../lib/online-text.js';
+import { GROW_METHOD, growPayOn, payState, backUrl } from '../lib/grow-pay.js';
+import { syncInfo } from '../boot.js';
 
 const FALLBACK = '/cal';
 const CHIP_STATUSES = ['booked', 'confirmed', 'arrived', 'noshow'];
@@ -59,19 +61,58 @@ async function confirmRestore(a) {
   return pick === true;
 }
 
-function TillSheet({ open, appt, methods, onClose }) {
+function TillSheet({ open, appt, methods, growOn, onClose }) {
   const [method, setMethod] = useState(null);
   const [tip, setTip] = useState(null);
-  const [view, setView] = useState('till'); // till | free | done
+  const [view, setView] = useState('till'); // till | free | grow | done
   const [doneKind, setDoneKind] = useState('paid');
   const [reason, setReason] = useState(null);
   const [fnote, setFnote] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [grow, setGrow] = useState(null); // { ref, url, amount, state }
 
   useEffect(() => {
-    if (open) { setMethod(null); setTip(null); setView('till'); setReason(null); setFnote(''); setErr(''); setBusy(false); }
+    if (open) { setMethod(null); setTip(null); setView('till'); setReason(null); setFnote(''); setErr(''); setBusy(false); setGrow(null); }
   }, [open]);
+
+  const growRef = grow && grow.ref;
+  useEffect(() => {
+    if (!open || view !== 'grow' || !growRef) return undefined;
+    const live = syncInfo();
+    let stop = false;
+    let n = 0;
+    const tick = async () => {
+      if (stop) return;
+      n += 1;
+      try {
+        const st = payState(await live.payStatus(growRef));
+        if (stop) return;
+        if (st === 'paid' || st === 'double') { setGrow((g) => ({ ...g, state: st })); if (st === 'paid') { setDoneKind('paid'); setView('done'); } return; }
+        if (st === 'mismatch') { setGrow((g) => ({ ...g, state: st })); return; }
+      } catch { /* רשת חלשה: ממשיכים לנסות */ }
+      if (n < 400) setTimeout(tick, 3000);
+    };
+    const t = setTimeout(tick, 3000);
+    return () => { stop = true; clearTimeout(t); };
+  }, [open, view, growRef]);
+
+  const payGrow = async () => {
+    if (busy) return;
+    const w = window.open('', '_blank');
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await syncInfo().pay({ apptId: appt.id, total: apptTotal(appt), tip: Number(tip) || 0, payments: 1, back: backUrl(window.location) });
+      if (w && !w.closed) { try { w.opener = null; w.location.href = r.url; } catch { /* הכפתור "לפתוח שוב" נשאר */ } }
+      setGrow({ ref: r.ref, url: r.url, amount: r.amount, state: 'waiting' });
+      setView('grow');
+    } catch (e) {
+      if (w && !w.closed) w.close();
+      setErr(e && e.payText ? e.payText : errText(e));
+    }
+    setBusy(false);
+  };
 
   const pay = async () => {
     if (!method || busy) return;
@@ -101,14 +142,20 @@ function TillSheet({ open, appt, methods, onClose }) {
   };
 
   const canFree = reason && (reason !== 'other' || fnote.trim());
+  const viaGrow = growOn && method === GROW_METHOD;
   let footer = null;
-  if (view === 'till') footer = html`<${Button} disabled=${!method || busy} onClick=${pay}>שולם</${Button}>`;
+  if (view === 'till' && viaGrow) footer = html`<${Button} disabled=${busy} onClick=${payGrow}>לתשלום באשראי</${Button}>`;
+  else if (view === 'till') footer = html`<${Button} disabled=${!method || busy} onClick=${pay}>שולם</${Button}>`;
+  if (view === 'grow') {
+    footer = html`<${Button} kind="soft" href=${grow.url} target="_blank" rel="noopener noreferrer">לפתוח שוב את דף התשלום</${Button}>
+      <${Button} kind="soft" onClick=${() => setView('till')}>חזרה לקופה</${Button}>`;
+  }
   if (view === 'free') {
     footer = html`<${Button} disabled=${!canFree || busy} onClick=${closeFree}>סגירה</${Button}>
       <${Button} kind="soft" onClick=${() => { setErr(''); setView('till'); }}>חזרה</${Button}>`;
   }
 
-  const title = view === 'free' ? 'סגירה ללא תשלום' : 'לקופה';
+  const title = view === 'free' ? 'סגירה ללא תשלום' : view === 'grow' ? 'תשלום באשראי' : 'לקופה';
 
   return html`<${Sheet} open=${open} onClose=${onClose} title=${title} footer=${footer}>
     ${view === 'done' && html`<div class="till-done">
@@ -131,7 +178,17 @@ function TillSheet({ open, appt, methods, onClose }) {
       <${Field} label="טיפ">
         <${NumberInput} value=${tip} onChange=${setTip} suffix="₪" placeholder="לא חובה" />
       </${Field}>
+      ${err && html`<${Notice} kind="danger">${err}</${Notice}>`}
+      ${viaGrow && html`<${TextButton} class="till-free" disabled=${busy} onClick=${pay}>נרשם ששולם בלי גרואו</${TextButton}>`}
       ${!appt.everPaid && html`<${TextButton} class="till-free" onClick=${() => setView('free')}>סגירה ללא תשלום</${TextButton}>`}`}
+    ${view === 'grow' && grow && html`
+      <div class="till-total"><span>לתשלום</span><${Money} value=${grow.amount} /></div>
+      ${grow.state === 'mismatch'
+        ? html`<${Notice} kind="danger" title="גרואו קיבלו סכום אחר">התור לא סומן ששולם. לבדוק בגרואו, במחשב: עסקאות.</${Notice}>`
+        : grow.state === 'double'
+          ? html`<${Notice} kind="danger" title="שולם פעמיים על אותו דף">התור סומן ששולם. לבדוק בגרואו, במחשב: עסקאות, ולזכות את הכפול.</${Notice}>`
+          : html`<${Notice} icon="coin" title="דף התשלום של גרואו נפתח בחלון">ממלאים שם את הכרטיס. אחרי התשלום החלון נסגר, והתור מסומן ששולם לבד.</${Notice}>
+            <div class="till-wait" role="status" aria-label="מחכים לתשלום"><span class="loader-dots"><span /><span /><span /></span></div>`}`}
     ${view === 'free' && html`
       ${err && html`<${Notice} kind="danger">${err}</${Notice}>`}
       <${Field} label="סיבה">
@@ -392,6 +449,6 @@ export default function ApptCard({ params }) {
     </${Section}>`}
 
     <${CancelSheet} open=${cancelOpen} busy=${cancelBusy} onClose=${() => setCancelOpen(false)} onSubmit=${cancel} />
-    <${TillSheet} open=${tillOpen} appt=${appt} methods=${methodsOn(settings, todayYmd())} onClose=${() => setTillOpen(false)} />
+    <${TillSheet} open=${tillOpen} appt=${appt} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} onClose=${() => setTillOpen(false)} />
   </${Page}>`;
 }

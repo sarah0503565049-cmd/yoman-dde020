@@ -4,6 +4,7 @@ import { Loader } from './ui/bits.js';
 import { parseAuthLink, stripsAtOnce, cleanAddress, wantsNewPassword, sessionLevel, bootStep, trustedDevice } from './lib/auth-link.js';
 import * as flow from './lib/auth-flow.js';
 import { takeFirstHash } from './first-hash.js';
+import { payErrorText } from './lib/grow-pay.js';
 
 const WAKE_MS = 60 * 1000;
 const QUICK_MS = 4000;   // מכשיר מוכר: לא מחכים לרשת חלשה יותר מזה כדי לפתוח את היומן
@@ -280,6 +281,19 @@ async function real(root, cfg, link, { startApp, fail }) {
         confirm: async (id, code) => { const r = await flow.confirmEnroll(client.auth, id, code); if (r === 'ok') await liveToken(); return r; },
         cancel: (id) => flow.cancelEnroll(client.auth, id),
         remove: async (code) => { const r = await flow.removeWithCode(client.auth, code); if (r === 'ok') await liveToken(); return r; },
+      },
+      pay: async (body) => {
+        const { data, error } = await client.functions.invoke('pay', { body });
+        if (!error) return data;
+        let info = null;
+        const status = error.context && error.context.status;
+        try { info = await error.context.json(); } catch { /* בלי גוף */ }
+        throw Object.assign(new Error('pay'), { payText: payErrorText(info, status) });
+      },
+      payStatus: async (ref) => {
+        const { data, error } = await client.from('pay_requests').select('status, amount, grow_sum, extra').eq('id', ref).maybeSingle();
+        if (error) throw new Error(error.message || 'pay_requests');
+        return data;
       },
     };
     if (!(await startApp(root))) return;

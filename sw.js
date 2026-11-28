@@ -1,5 +1,5 @@
 
-const CACHE = 'torim-v13';
+const CACHE = 'torim-v14';
 const CORE = [
   './',
   'index.html',
@@ -30,6 +30,7 @@ const CORE = [
   'js/screens/outbox.js',
   'js/lib/online-text.js',
   'js/lib/invoices.js',
+  'js/lib/grow-pay.js',
   'js/screens/invoices.js',
   'vendor/supabase.js',
   'js/router.js',
