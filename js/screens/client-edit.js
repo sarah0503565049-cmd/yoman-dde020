@@ -11,6 +11,16 @@ import { formatPhone, birthFromParts } from '../lib/model.js';
 import { ME_ERRORS } from '../lib/booking.js';
 import { todayYmd } from '../lib/time.js';
 
+const PAY_DAYS_OPTIONS = [
+  { value: null, label: 'יומיים אחרי הביקור (כמו כולם)' },
+  { value: 3, label: '3 ימים' },
+  { value: 4, label: '4 ימים' },
+  { value: 5, label: '5 ימים' },
+  { value: 7, label: 'שבוע' },
+  { value: 10, label: '10 ימים' },
+  { value: 14, label: 'שבועיים' },
+];
+
 const RETURN_OPTIONS = [
   { value: null, label: 'לפי ברירת המחדל' },
   { value: 2, label: 'שבועיים' },
@@ -31,6 +41,7 @@ function ClientForm({ client }) {
   const [callBefore, setCallBefore] = useState(client ? !!client.callBefore : false);
   const [optOut, setOptOut] = useState(client ? !!client.marketingOptOut : false);
   const [weeks, setWeeks] = useState(client ? client.returnWeeks ?? null : null);
+  const [payDays, setPayDays] = useState(client ? client.payReminderDays ?? null : null);
   const [notes, setNotes] = useState(client ? client.notes || '' : '');
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
@@ -59,6 +70,7 @@ function ClientForm({ client }) {
         callBefore,
         marketingOptOut: optOut,
         returnWeeks: weeks,
+        payReminderDays: payDays,
         notes: notes.trim(),
       });
       toast('נשמר');
@@ -106,6 +118,9 @@ function ClientForm({ client }) {
     </${Card}>
     <${Field} label="חוזר/ת בדרך כלל כל">
       <${Select} value=${weeks} onChange=${setWeeks} options=${RETURN_OPTIONS} />
+    </${Field}>
+    <${Field} label="תזכורת על תשלום שלא הגיע" hint="למי שמשלם/ת בהעברה כמה ימים אחרי הטיפול">
+      <${Select} value=${payDays} onChange=${setPayDays} options=${PAY_DAYS_OPTIONS} />
     </${Field}>
     <${Field} label="הערות">
       <${TextArea} value=${notes} onChange=${setNotes} voice rows=${5} />

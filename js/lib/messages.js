@@ -354,8 +354,13 @@ export function formResendTime(appt, firstSent) {
   return earlier(firstSent, out) && earlier(out, start) ? out : null;
 }
 
-export function payReminderTime(appt) {
-  return outOfQuiet({ date: addDays(appt.date, TIMING.payReminderDays), min: TIMING.payReminderAtMin }, 'after');
+export function payReminderDaysOf(client) {
+  const d = Math.round(Number(client && client.payReminderDays));
+  return d >= 1 && d <= 30 ? d : TIMING.payReminderDays;
+}
+
+export function payReminderTime(appt, client = null) {
+  return outOfQuiet({ date: addDays(appt.date, payReminderDaysOf(client)), min: TIMING.payReminderAtMin }, 'after');
 }
 
 export function comeBackTime(lastVisit, client, settings) {

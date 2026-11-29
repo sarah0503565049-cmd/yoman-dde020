@@ -200,7 +200,7 @@ export function computeOutbox(state, now, opt = {}) {
         push(apptCand(a, careId, { dueAt, expireAt: plus(dueAt, hours * 60) }));
       }
       if (a.status === 'arrived' && !markOn(a, 'pay-reminder', false)) {
-        const dueAt = payReminderTime(a);
+        const dueAt = payReminderTime(a, client);
         push(apptCand(a, 'pay-reminder', { dueAt, expireAt: plus(dueAt, WINDOWS.payReminderDays * 1440), extra: { 'סכום': String(apptTotal(a)) } }));
       }
     }
