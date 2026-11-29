@@ -11,8 +11,9 @@ import {
   addDays, dow, DAY_NAMES, fmtDuration, fmtTime, isYmd, nowMin, timeOptions, todayYmd,
 } from '../lib/time.js';
 import {
-  apptTotal, findConflicts, formatPhone, itemsDuration, lastNextStep, returnWeeksOf, validateAppointment, FOR_MAX, itemDiscount, fmtPct,
+  apptTotal, findConflicts, formatPhone, itemsDuration, lastNextStep, returnWeeksOf, validateAppointment, FOR_MAX, itemDiscount, fmtPct, isProductItem, addProduct,
 } from '../lib/model.js';
+import { TillLine } from './till-lines.js';
 import { expandBlocks } from '../lib/recur.js';
 
 const RETURN_CHIPS = [
@@ -127,7 +128,7 @@ function ApptForm({ id, query, data, backTo }) {
   const [durManual, setDurManual] = useState(i0.durManual);
   const [note, setNote] = useState(i0.note);
   const [forName, setForName] = useState(i0.forName);
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState(false); // false | 'treatment' | 'product'
   const [pq, setPq] = useState('');
   const [tried, setTried] = useState(false);
   const [saveErr, setSaveErr] = useState('');
@@ -181,15 +182,16 @@ function ApptForm({ id, query, data, backTo }) {
 
   const groups = useMemo(() => {
     const t = pq.trim().toLowerCase();
-    const list = services.filter((s) => s.active && (s.kind === 'treatment' || s.kind === 'series')
+    const want = picker === 'product' ? (s) => s.kind === 'product' : (s) => s.kind === 'treatment' || s.kind === 'series';
+    const list = services.filter((s) => s.active && want(s)
       && (!t || s.name.toLowerCase().includes(t) || String(s.shortName || '').toLowerCase().includes(t)));
     const order = [...(settings.categories || [])];
     list.forEach((s) => { if (!order.includes(s.category)) order.push(s.category); });
     return order.map((cat) => ({ cat, list: list.filter((s) => s.category === cat) })).filter((g) => g.list.length);
-  }, [services, settings, pq]);
+  }, [services, settings, pq, picker]);
 
   function addService(svc) {
-    changeItems([...items, itemOf(svc)]);
+    changeItems(svc.kind === 'product' ? addProduct(items, svc) : [...items, itemOf(svc)]);
     setPicker(false);
     setPq('');
   }
@@ -277,7 +279,10 @@ function ApptForm({ id, query, data, backTo }) {
   </${Field}>`;
 
   const itemsField = html`<${Field} label="טיפול">
-    ${items.map((it, i) => html`<${Card} key=${i} class="item-card">
+    ${items.map((it, i) => isProductItem(it)
+      ? html`<${Card} key=${i} class="item-card"><${TillLine} item=${it} onChange=${(next) => changeItems(items.map((x, k) => (k === i ? next : x)))}
+          onCommit=${() => {}} onRemove=${() => changeItems(items.filter((_, k) => k !== i))} /></${Card}>`
+      : html`<${Card} key=${i} class="item-card">
       <div class="item-head">
         <${Dot} color=${it.color} />
         <span class="item-name">${it.name}</span>
@@ -294,7 +299,8 @@ function ApptForm({ id, query, data, backTo }) {
         </${Field}>
       </div>
     </${Card}>`)}
-    <${Button} kind="soft" icon="plus" onClick=${() => setPicker(true)}>הוספת טיפול</${Button}>
+    <${Button} kind="soft" icon="plus" onClick=${() => setPicker('treatment')}>הוספת טיפול</${Button}>
+    <${Button} kind="soft" icon="plus" onClick=${() => setPicker('product')}>הוספת מוצר</${Button}>
   </${Field}>`;
 
   const dateField = html`<${Field} label=${'תאריך' + (isYmd(date) ? ' · יום ' + DAY_NAMES[dow(date)] : '')}>
@@ -326,13 +332,13 @@ function ApptForm({ id, query, data, backTo }) {
     ${timeFields}
     <${Field} label="הערה"><${TextArea} value=${note} onChange=${setNote} voice rows=${4} /></${Field}>
 
-    <${Sheet} open=${picker} onClose=${() => { setPicker(false); setPq(''); }} title="בחירת טיפול">
-      <${TextInput} icon="search" value=${pq} onChange=${setPq} placeholder="חיפוש טיפול" autocomplete="off" />
-      ${groups.length === 0 && html`<${Empty} text="לא נמצאו טיפולים" />`}
+    <${Sheet} open=${!!picker} onClose=${() => { setPicker(false); setPq(''); }} title=${picker === 'product' ? 'בחירת מוצר' : 'בחירת טיפול'}>
+      <${TextInput} icon="search" value=${pq} onChange=${setPq} placeholder=${picker === 'product' ? 'חיפוש מוצר' : 'חיפוש טיפול'} autocomplete="off" />
+      ${groups.length === 0 && html`<${Empty} text=${picker === 'product' ? 'לא נמצאו מוצרים' : 'לא נמצאו טיפולים'} />`}
       ${groups.map((g) => html`<div class="pick-group" key=${g.cat}>
         <h3>${g.cat}</h3>
         <${List}>${g.list.map((s) => html`<${Row} key=${s.id} start=${html`<${Dot} color=${s.color} />`} title=${s.name}
-          sub=${fmtDuration(s.durationMin)} right=${html`<${Money} value=${s.price} />`} onClick=${() => addService(s)} />`)}</${List}>
+          sub=${s.kind === 'product' ? null : fmtDuration(s.durationMin)} right=${html`<${Money} value=${s.price} />`} onClick=${() => addService(s)} />`)}</${List}>
       </div>`)}
     </${Sheet}>
   </${Page}>`;
