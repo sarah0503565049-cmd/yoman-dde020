@@ -224,7 +224,22 @@ export function fillMessage(text, vars = {}) {
     if (only && own(vars, only[1]) && vars[only[1]] === '') continue;
     out.push(line.replace(VAR_RE, (m, k) => (own(vars, k) && vars[k] != null ? String(vars[k]) : m)));
   }
-  return out.join('\n');
+  return spaceMessage(out.join('\n'));
+}
+
+const LINK_LINE = /^\s*(?:https?:\/\/\S+|\{קישור\})\s*$/;
+const BULLET_LINE = /^\s*•/;
+export function spaceMessage(text) {
+  const blocks = [];
+  for (const line of String(text || '').split('\n')) {
+    if (!line.trim()) continue;
+    const cur = blocks[blocks.length - 1];
+    const last = cur && cur[cur.length - 1];
+    const attach = !!cur && (LINK_LINE.test(line)
+      || (BULLET_LINE.test(line) && (BULLET_LINE.test(last) || /:\s*$/.test(last))));
+    if (attach) cur.push(line); else blocks.push([line]);
+  }
+  return blocks.map((b) => b.join('\n')).join('\n\n');
 }
 
 export function missingVars(text, vars = {}) {

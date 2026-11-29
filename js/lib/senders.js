@@ -42,7 +42,7 @@ export function toTemplate(msg, settings = null, { home = false } = {}) {
   const issues = [];
   if ([...body].length > META_BODY_MAX) issues.push(`הגוף ארוך מ-${META_BODY_MAX} תווים (${[...body].length})`);
   if (/^\s*\{\{\d+\}\}/.test(body) || /\{\{\d+\}\}\s*$/.test(body)) issues.push('משתנה בתחילת הגוף או בסופו');
-  if (/\n\s*\n/.test(body)) issues.push('שורה ריקה בגוף');
+  if (/\n[^\S\n]*\n[^\S\n]*\n/.test(body)) issues.push('יותר משורה ריקה אחת ברצף בגוף'); // שורה ריקה אחת בין פסקאות מותרת (29/11/2026)
   const cat = templateCategory(msg);
   return {
     msgId: msg.id,
@@ -115,8 +115,8 @@ export function splitForMeta(text, max = META_BODY_MAX) {
   let best = null;
   for (let i = 1; i < lines.length; i++) {
     if (/^\s*•/.test(lines[i]) || !lines[i].trim()) continue;
-    const a = lines.slice(0, i).join('\n');
-    const b = lines.slice(i).join('\n');
+    const a = lines.slice(0, i).join('\n').replace(/\s+$/, '');
+    const b = lines.slice(i).join('\n').replace(/^\s+/, '');
     const la = glyphs(numberParams(a).body);
     const lb = glyphs(numberParams(b).body);
     if (la > max || lb > max) continue;
@@ -131,7 +131,7 @@ export function metaIssues(body) {
   const issues = [];
   if (glyphs(body) > META_BODY_MAX) issues.push(`הגוף ארוך מ-${META_BODY_MAX} תווים (${glyphs(body)})`);
   if (/^\s*\{\{\d+\}\}/.test(body) || /\{\{\d+\}\}\s*$/.test(body)) issues.push('משתנה בתחילת הגוף או בסופו');
-  if (/\n\s*\n/.test(body)) issues.push('שורה ריקה בגוף');
+  if (/\n[^\S\n]*\n[^\S\n]*\n/.test(body)) issues.push('יותר משורה ריקה אחת ברצף בגוף'); // שורה ריקה אחת בין פסקאות מותרת (29/11/2026)
   if (/\}\}\s*\{\{/.test(body)) issues.push('שני משתנים צמודים');
   return issues;
 }
