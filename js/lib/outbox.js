@@ -25,7 +25,6 @@ export const NOT_DERIVED = {
   'photo-form': 'חסר טופס הסכמה וסימון "מולא"',
   'photo-form-again': 'חסר טופס הסכמה וסימון "מולא"',
   'freed-slot': 'חסר דף העברת התור (offer). הכלל קיים (freedSlotOffers) ויחובר כשהדף יהיה',
-  receipt: 'יוצאת מהקופה, ועוד אין דף קבלה',
   voucher: 'יוצאת מהקופה, ועוד אין דף שובר',
 };
 
@@ -64,12 +63,18 @@ function lastSlotMark(a) {
 const informed = (a) => INFORMED.some((id) => a.msgs && a.msgs[id]);
 
 export function defaultLinkFor(kind, appt, settings) {
+  if (kind === 'receipt') return invoiceLink(appt);
   const base = String((settings && settings.linkBase) || '').trim();
   if (!/^https?:\/\//.test(base)) return null;
   const root = base.endsWith('/') ? base : base + '/';
   if (kind === 'book') return root + 'book.html';
   if (kind === 'myappt') return appt && appt.token ? `${root}book.html#/my/${encodeURIComponent(appt.token)}` : null;
   return null;
+}
+
+export function invoiceLink(appt) {
+  const u = String((appt && appt.invoice && appt.invoice.url) || '').trim();
+  return /^https:\/\/\S+$/.test(u) ? u : null;
 }
 
 export function sendablePhone(phone) {
@@ -83,7 +88,7 @@ const LINK_REASON = {
   myappt: 'לתור אין עדיין קישור אישי',
   book: 'כתובת דף קביעת התור עוד לא הוגדרה',
   form: 'דף הטופס עוד לא קיים',
-  receipt: 'דף הקבלה עוד לא קיים',
+  receipt: 'לחשבונית אין קישור',
   voucher: 'דף השובר עוד לא קיים',
   offer: 'דף העברת התור עוד לא קיים',
 };
@@ -190,6 +195,13 @@ export function computeOutbox(state, now, opt = {}) {
           push(apptCand(a, msgId, { dueAt: cw, expireAt: fromAbs(Math.min(startAbs, abs(cw) + WINDOWS.cancelMaxMin)), eventAt: true }));
         } else out.dropped.push({ key: `${a.id}|${msgId}`, msgId, reason: 'client-never-informed' });
       }
+    }
+
+    if (a.invoice && a.invoice.no && invoiceLink(a) && !markOn(a, 'receipt', false)) {
+      const w = wallOf(a.invoice.at);
+      if (!w) out.dropped.push({ key: `${a.id}|receipt`, msgId: 'receipt', reason: 'no-invoice-time' });
+      else if (w.date !== a.date) out.dropped.push({ key: `${a.id}|receipt`, msgId: 'receipt', reason: 'receipt-other-day' });
+      else push(apptCand(a, 'receipt', { dueAt: w, expireAt: dayEnd(w), eventAt: true }));
     }
 
     if (isVisit(a) && a.date <= now.date) {

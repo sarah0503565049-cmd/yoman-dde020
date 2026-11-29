@@ -190,6 +190,17 @@ export function findApproved(list, base, body, language = 'he') {
   return (list || []).find((t) => re.test(t.name) && t.language === language && t.status === 'APPROVED' && bodyOf(t) === want) || null;
 }
 
+const tightOf = (body) => String(body).replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim()).join('\n');
+
+export function findSendable(list, base, body, language = 'he') {
+  const exact = findApproved(list, base, body, language);
+  if (exact) return exact;
+  const want = tightOf(body);
+  const ok = versionsOf(list, base, language).filter(({ t }) => t.status === 'APPROVED' && tightOf(bodyOf(t)) === want);
+  ok.sort((x, y) => y.v - x.v);
+  return ok.length ? ok[0].t : null;
+}
+
 export function versionsOf(list, base, language = 'he') {
   const re = versionRe(base);
   return (list || []).filter((t) => t.language === language && re.test(t.name))
