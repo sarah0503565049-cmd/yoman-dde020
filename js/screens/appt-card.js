@@ -15,7 +15,7 @@ import {
 import { TillLine } from './till-lines.js';
 import { expandBlocks } from '../lib/recur.js';
 import { fmtDateLong, fmtTime, fmtDuration, todayYmd } from '../lib/time.js';
-import { methodsOn, unpayWarning } from '../lib/invoices.js';
+import { methodsOn, unpayWarning, invoiceNoOf } from '../lib/invoices.js';
 import { REVIEW_LINE } from '../lib/online-text.js';
 import { GROW_METHOD, growPayOn, payState, backUrl } from '../lib/grow-pay.js';
 import { syncInfo } from '../boot.js';
@@ -461,7 +461,7 @@ export default function ApptCard({ params }) {
 
     ${paid && html`<div class="ac-actions">
       <p class="ac-paid">שולם · ${p ? p.method : ''} · ${fmtMoney(p ? p.amount : apptTotal(appt))}${p && p.tip > 0 ? ' · טיפ ' + fmtMoney(p.tip) : ''}</p>
-      ${p && p.invoiceNo && html`<p class="ac-note">מספר החשבונית: ${p.invoiceNo}</p>`}
+      ${invoiceNoOf(appt) && html`<p class="ac-note">מספר החשבונית: ${invoiceNoOf(appt)}${appt.invoice && appt.invoice.url ? html` · <a href=${appt.invoice.url} target="_blank" rel="noopener">לחשבונית</a>` : ''}</p>`}
       <${Button} kind="soft" href=${nextApptPath(appt)} onClick=${link(nextApptPath(appt))}>לקבוע את התור הבא</${Button}>
       <${Button} kind="danger" onClick=${unpay}>ביטול התשלום</${Button}>
     </div>`}

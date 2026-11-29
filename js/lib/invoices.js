@@ -1,6 +1,7 @@
 
 import { isYmd, todayYmd, fmtDate } from './time.js';
 import { itemDiscount, itemLabel, fmtPct } from './model.js';
+import { morningOn, morningMethods } from './morning-doc.js';
 
 const fmtNum = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
 
@@ -23,6 +24,7 @@ export function needsInvoice(a, settings) {
   if (!a || a.status !== 'paid' || !a.payment) return false;
   const p = a.payment;
   if (String(p.invoiceNo || '').trim()) return false;
+  if (a.invoice && String(a.invoice.no || '').trim()) return false;
   if (p.source === 'tiffulit') return false;
   const from = settings && settings.invoicesFrom;
   if (!isYmd(from)) return false;
@@ -72,6 +74,28 @@ export function cleanInvoiceNo(raw) {
 }
 
 export function unpayWarning(a) {
+  const auto = a && a.invoice && String(a.invoice.no || '').trim();
+  if (auto) return `חשבונית ${auto} כבר יצאה במורנינג, וצריך לבטל אותה שם במסמך זיכוי.`;
   const no = a && a.payment && String(a.payment.invoiceNo || '').trim();
   return no ? `חשבונית ${no} כבר יצאה בגרואו, וצריך לבטל אותה שם במסמך זיכוי.` : null;
+}
+
+export function invoiceNoOf(a) {
+  return String((a && a.invoice && a.invoice.no) || (a && a.payment && a.payment.invoiceNo) || '').trim();
+}
+
+export const MORNING_STALE_MIN = 45;
+export function morningState(a, settings, now = Date.now()) {
+  if (!a || !a.payment || !morningOn(settings) || !morningMethods(settings).includes(a.payment.method)) return null;
+  const r = (settings && settings.morningApi) || {};
+  const at = Date.parse(r.at || '');
+  if (!(now - at < MORNING_STALE_MIN * 60000)) return { kind: 'stale', text: 'החשבוניות האוטומטיות לא רצות כרגע. לבדוק במורנינג לפני שמפיקים ביד' };
+  const find = (list) => (Array.isArray(list) ? list.find((x) => x && x.apptId === a.id) : null);
+  const u = find(r.unsure);
+  if (u) return { kind: 'unsure', text: u.no ? `יצאה במורנינג, מספר ${u.no}, אבל לא נשמרה כאן` : 'לא ידוע אם יצאה. לבדוק במורנינג לפני שמפיקים ביד' };
+  const fl = find(r.failed);
+  if (fl) return { kind: 'failed', text: `מורנינג לא הפיקה: ${fl.error || 'סירוב'}. להפיק ביד` };
+  const p = find(r.problems);
+  if (p) return { kind: 'problem', text: `לא יוצאת לבד: ${p.problem}. להפיק ביד` };
+  return { kind: 'auto', text: 'יוצאת לבד ממורנינג, תוך כמה דקות' };
 }

@@ -13,7 +13,7 @@ import { getStore } from '../data/store.js';
 import { OutboxLine } from './outbox.js';
 import { OnlineNew } from './online-new.js';
 import { InvoiceSheet } from './invoices.js';
-import { invoicesDue, paidOn } from '../lib/invoices.js';
+import { invoicesDue, paidOn, morningState } from '../lib/invoices.js';
 import { addDays, diffDays, dow, DAY_NAMES, fmtDate, fmtDateLong, fmtDayMonth, fmtTime } from '../lib/time.js';
 import {
   apptEnd, apptTotal, apptVisual, callsDue, firstVisitIds, isActive, needsNextAppointment, whoOf,
@@ -198,14 +198,14 @@ export default function Home() {
     </${Section}>`}
 
     ${invoices.length > 0 && html`<${Section} title="חשבוניות להפקה" id="invoices">
-      <${Notice} icon="coin">${invoices.length === 1 ? 'תשלום אחד מחכה לחשבונית בגרואו' : `${invoices.length} תשלומים מחכים לחשבונית בגרואו`}</${Notice}>
+      <${Notice} icon="coin">${invoices.length === 1 ? 'תשלום אחד מחכה לחשבונית' : `${invoices.length} תשלומים מחכים לחשבונית`}</${Notice}>
       <${List}>
         ${invoices.map((a) => html`<${Row} key=${a.id} onClick=${() => setInvFor(a)} title=${nameOf(a.clientId)}
-          sub=${`שולם ${fmtDayMonth(paidOn(a))} · ${a.payment.method}`}
+          sub=${`שולם ${fmtDayMonth(paidOn(a))} · ${a.payment.method}${morningState(a, settings) ? ' · ' + morningState(a, settings).text : ''}`}
           right=${html`<${Money} value=${a.payment.amount} />`} />`)}
       </${List}>
     </${Section}>`}
-    <${InvoiceSheet} appt=${invFor} nameOf=${nameOf} onClose=${() => setInvFor(null)} />
+    <${InvoiceSheet} appt=${invFor} nameOf=${nameOf} settings=${settings} onClose=${() => setInvFor(null)} />
 
     ${calls.length > 0 && html`<${Section} title="להתקשר היום" id="calls">
       <p class="sub card-note">תזכורת לתור, למי שלא קורא/ת הודעות. אחרי השיחה מסמנים "התקשרתי".</p>

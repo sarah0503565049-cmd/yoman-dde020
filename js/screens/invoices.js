@@ -2,7 +2,10 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import { Sheet, Button, Field, TextInput, Notice, List, IconButton, Money, toast } from '../ui/bits.js';
 import { getStore } from '../data/store.js';
-import { GROW_PATH, cleanInvoiceNo, invoiceLines } from '../lib/invoices.js';
+import { GROW_PATH, cleanInvoiceNo, invoiceLines, morningState } from '../lib/invoices.js';
+import { morningOn } from '../lib/morning-doc.js';
+
+const MORNING_PATH = ['מסמך חדש', 'חשבונית מס קבלה'];
 
 const copyText = async (text) => {
   try {
@@ -13,7 +16,7 @@ const copyText = async (text) => {
   }
 };
 
-export function InvoiceSheet({ appt, nameOf, onClose }) {
+export function InvoiceSheet({ appt, nameOf, settings, onClose }) {
   const [no, setNo] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,11 +43,16 @@ export function InvoiceSheet({ appt, nameOf, onClose }) {
     setBusy(false);
   };
 
-  const footer = html`<${Button} disabled=${!no.trim() || busy} onClick=${save}>שמירה</${Button}>`;
+  const st = cur ? morningState(cur, settings) : null;
+  const auto = !!(st && st.kind === 'auto');
+  const footer = auto ? null : html`<${Button} disabled=${!no.trim() || busy} onClick=${save}>שמירה</${Button}>`;
 
   return html`<${Sheet} open=${open} onClose=${onClose} title="חשבונית להפקה" footer=${footer} class="inv-sheet">
     ${cur && html`
-      <${Notice} icon="coin" title="בגרואו, במחשב:">${GROW_PATH.join(' ⇐ ')}</${Notice}>
+      ${morningState(cur, settings) && html`<${Notice} icon="coin" title="מורנינג">${morningState(cur, settings).text}</${Notice}>`}
+      ${auto ? null : morningOn(settings)
+        ? html`<${Notice} icon="coin" title="ביד, במורנינג:">${MORNING_PATH.join(' ⇐ ')}</${Notice}>`
+        : html`<${Notice} icon="coin" title="בגרואו, במחשב:">${GROW_PATH.join(' ⇐ ')}</${Notice}>`}
       <${List} class="inv-lines">
         ${invoiceLines(cur, nameOf ? nameOf(cur.clientId) : '').map((l) => html`<div class="row inv-line" key=${l.key}>
           <span class="row-main">
@@ -57,8 +65,8 @@ export function InvoiceSheet({ appt, nameOf, onClose }) {
           </span>
         </div>`)}
       </${List}>
-      <${Field} label="מספר החשבונית" hint="המספר של המסמך שהפקת בגרואו" error=${err}>
+      ${!auto && html`<${Field} label="מספר החשבונית" hint=${morningOn(settings) ? 'המספר של המסמך שהפקת במורנינג' : 'המספר של המסמך שהפקת בגרואו'} error=${err}>
         <${TextInput} value=${no} onChange=${(v) => { setNo(v); if (err) setErr(''); }} inputmode="numeric" autocomplete="off" enterkeyhint="done" />
-      </${Field}>`}
+      </${Field}>`}`}
   </${Sheet}>`;
 }
