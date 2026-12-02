@@ -7,6 +7,7 @@ import { todayYmd, nowMin, fmtTime, fmtDayMonth, addDays } from '../lib/time.js'
 import { formatPhone } from '../lib/model.js';
 import { waLink } from '../lib/senders.js';
 import { waOpen } from '../lib/wa-open.js';
+import { botQuiet } from '../lib/bot-status.js';
 
 const POLL_MS = 60 * 1000;
 const PREFER = { call: 'מעדיף/ה שיחה', message: 'מעדיף/ה הודעה' };
@@ -62,7 +63,7 @@ export function BotCard({ settings }) {
   const real = syncInfo();
   const api = real && real.bot;
   const demo = !real && !!(settings && settings.demo);
-  const [state, setState] = useState({ notes: demo ? demoNotes(today) : null, status: demo ? { connect: { webhook: { ok: true } } } : null, error: false });
+  const [state, setState] = useState({ notes: demo ? demoNotes(today) : null, status: demo ? {} : null, error: false });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function BotCard({ settings }) {
 
   const on = !!(bot && bot.on === true);
   const only = (bot && Array.isArray(bot.onlyPhones) ? bot.onlyPhones : []).filter(Boolean);
-  const connected = !!(state.status && state.status.connect && state.status.connect.webhook && state.status.connect.webhook.ok);
+  const quiet = on && state.status ? botQuiet(state.status) : null;
 
   const done = async (n) => {
     try {
@@ -115,7 +116,7 @@ export function BotCard({ settings }) {
   const stamp = (n) => ({ ...n, when: whenOf(n, today) });
   return html`<${Section} title="הבוט בוואטסאפ" id="bot">
     ${state.error && html`<${Notice} kind="warn">לא הצלחתי לקרוא מה הבוט רשם. אנסה שוב בעוד דקה.</${Notice}>`}
-    ${bot && !connected && state.status && html`<${Notice} kind="warn" title="הבוט עוד לא מחובר לקאפסו">הוא לא מקבל הודעות עד החיבור.</${Notice}>`}
+    ${quiet && html`<${Notice} kind="warn" title="הבוט לא קיבל הודעות בשבוע האחרון">ההודעה האחרונה הגיעה ב-${fmtDayMonth(quiet.lastYmd)}. כדאי לשלוח הודעת ניסיון לקו הישיר ולראות שחן עונה.</${Notice}>`}
     <p class="sub bot-sum">${on ? (only.length ? 'דולק, במצב ניסיון.' : 'דולק.') : 'כבוי.'} היום נקבעו ${v.booked.length}, שאלו ולא קבעו ${v.asked.length}.</p>
 
     ${v.callbacks.length > 0 && html`<h3 class="bot-h">לחזור אל</h3>
