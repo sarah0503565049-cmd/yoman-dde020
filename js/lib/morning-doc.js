@@ -16,7 +16,7 @@ export const METHODS = {
   'ביט': { type: 10, appType: 1 },
 };
 
-export const MORNING_DEFAULT = ['מזומן', 'העברה בנקאית', 'פייבוקס'];
+export const MORNING_DEFAULT = ['מזומן', 'העברה בנקאית', 'פייבוקס', 'אשראי', 'ביט'];
 
 export function morningMethods(settings) {
   const m = settings && settings.morning;

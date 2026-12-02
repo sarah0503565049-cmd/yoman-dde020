@@ -5,7 +5,7 @@ import { morningOn, morningMethods } from './morning-doc.js';
 
 const fmtNum = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
 
-export const GROW_METHODS = ['אשראי', 'ביט'];
+export const GROW_METHODS = [];
 
 export const GROW_PATH = ['מסמכים', 'דו"ח מסמכים', 'מסמך חדש'];
 

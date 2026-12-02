@@ -8,6 +8,7 @@ import { addDays, fmtTime, fmtDayMonth } from '../lib/time.js';
 import { computeOutbox, defaultLinkFor, activation, markFor, markPatch } from '../lib/outbox.js';
 import { manualSender, apiState, sendsItself } from '../lib/senders.js';
 import { getMessage } from '../lib/messages.js';
+import { waOpen } from '../lib/wa-open.js';
 
 async function load(s) {
   const [settings, clients, appointments] = await Promise.all([s.getSettings(), s.listClients(), s.listAppointments({ includeCancelled: true })]);
@@ -98,7 +99,7 @@ function Item({ it, kind, today, opened, setOpened, failed = null }) {
       ? html`<p class="ob-ask">נשלחה ההודעה?</p>
         <${Button} onClick=${() => done('manual', 'סומן שנשלחה')} disabled=${busy}>כן, נשלחה</${Button}>
         <${Button} kind="soft" onClick=${() => setOpened((o) => { const n = { ...o }; delete n[it.key]; return n; })}>לא</${Button}>`
-      : html`<${Button} href=${prep.href} target="_blank" rel="noopener" icon="whatsapp"
+      : html`<${Button} ...${waOpen(prep.href)} icon="whatsapp"
           onClick=${() => setOpened((o) => ({ ...o, [it.key]: 1 }))}>שליחה בוואטסאפ</${Button}>`)}
     ${kind === 'due' && prep.long && html`<${Button} kind="soft" onClick=${copy}>העתקת הטקסט</${Button}>`}
     ${kind !== 'later' && kind !== 'auto' && html`<${TextButton} class="ob-skip" onClick=${skip} disabled=${busy}>דילוג</${TextButton}>`}

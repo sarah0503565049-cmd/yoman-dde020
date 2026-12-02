@@ -11,6 +11,7 @@ import { Icon } from '../ui/icons.js';
 import { useData, useNow, useSessionState } from '../ui/hooks.js';
 import { getStore } from '../data/store.js';
 import { OutboxLine } from './outbox.js';
+import { BotCard } from './bot-home.js';
 import { OnlineNew } from './online-new.js';
 import { InvoiceSheet } from './invoices.js';
 import { invoicesDue, paidOn, morningState } from '../lib/invoices.js';
@@ -178,6 +179,7 @@ export default function Home() {
     <${IncomeChart} appts=${appts} today=${today} services=${data.services} settings=${settings} />
     ${newBtn}
     <${OutboxLine} />
+    <${BotCard} settings=${settings} />
 
     <${Tiles}>
       <${Tile} label="תורים היום" value=${todays.length} />

@@ -177,6 +177,17 @@ export function metaCreatePayload(t, name = t.base) {
   return { name, language: t.language, category: t.metaCategory, components: [comp] };
 }
 
+const EMOJI_RE = /\p{Extended_Pictographic}|️|‍/gu;
+export const hasEmoji = (s) => /\p{Extended_Pictographic}/u.test(String(s ?? ''));
+export const wordsOf = (s) => String(s ?? '').replace(EMOJI_RE, ' ').split(/[\s,.]+/).filter(Boolean);
+export const onlyEmojiRemoved = (before, after) => !hasEmoji(after) && wordsOf(before).join(' ') === wordsOf(after).join(' ');
+
+export function metaEditPayload(t) {
+  const comp = { type: 'BODY', text: t.body };
+  if (t.params.length) comp.example = { body_text: [t.examples] };
+  return { components: [comp] };
+}
+
 export const bodyOf = (t) => {
   const c = ((t && t.components) || []).find((x) => String(x.type || '').toUpperCase() === 'BODY');
   return String((c && c.text) || '').replace(/\r\n?/g, '\n');

@@ -300,3 +300,15 @@
 @media (hover: hover) {
   .cal-ev:not(.is-lifted):hover { filter: brightness(.97); }
 }
+
+.bot-sum { text-align: justify; margin-block-end: var(--g2); }
+.bot-h { text-align: start; font-size: var(--fs-sub); font-weight: 700; color: var(--olive-deep); margin-block: var(--g2) var(--g1); }
+.bot-row .home-split-link { cursor: default; }
+.bot-row .home-split-link:hover, .bot-row .home-split-link:active { background: none; }
+.bot-switch { margin-block-start: var(--g2); }
+.bot-switch .btn { display: flex; width: 100%; }
+
+.bot-phone { white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+
+.bot-row .home-title-line { flex-wrap: wrap; row-gap: 0; }
+.bot-row .home-title-line .bot-phone { flex: 0 1 auto; }

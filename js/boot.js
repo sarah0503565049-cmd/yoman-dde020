@@ -295,6 +295,23 @@ async function real(root, cfg, link, { startApp, fail }) {
         if (error) throw new Error(error.message || 'pay_requests');
         return data;
       },
+      bot: {
+        notes: async (today) => {
+          const { data, error } = await client.from('bot_notes').select('id,at,day,kind,phone,name,text,prefer,done_at')
+            .or(`and(kind.eq.callback,done_at.is.null),day.eq.${today}`).order('id', { ascending: true }).limit(300);
+          if (error) throw error;
+          return data || [];
+        },
+        status: async () => {
+          const { data, error } = await client.from('bot_status').select('doc').eq('id', 1).maybeSingle();
+          if (error) throw error;
+          return (data && data.doc) || {};
+        },
+        done: async (id) => {
+          const { error } = await client.from('bot_notes').update({ done_at: new Date().toISOString() }).eq('id', id);
+          if (error) throw error;
+        },
+      },
     };
     if (!(await startApp(root))) return;
     if (stopped) { stopShow(); return; }   // התשובה המאוחרת הגיעה בזמן שהיומן נטען

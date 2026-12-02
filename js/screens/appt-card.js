@@ -19,6 +19,7 @@ import { methodsOn, unpayWarning, invoiceNoOf } from '../lib/invoices.js';
 import { REVIEW_LINE } from '../lib/online-text.js';
 import { GROW_METHOD, growPayOn, payState, backUrl } from '../lib/grow-pay.js';
 import { syncInfo } from '../boot.js';
+import { waOpen } from '../lib/wa-open.js';
 
 const FALLBACK = '/cal';
 const CHIP_STATUSES = ['booked', 'confirmed', 'arrived', 'noshow'];
@@ -413,7 +414,7 @@ export default function ApptCard({ params }) {
       ${phone && html`<div class="ac-phone">
         <span class="ac-phone-num" dir="ltr">${formatPhone(phone)}</span>
         <${IconButton} icon="phone" label="חיוג" href=${'tel:' + phone} />
-        <${IconButton} icon="whatsapp" label="וואטסאפ" href=${'https://wa.me/' + digits} target="_blank" rel="noopener" />
+        <${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen('https://wa.me/' + digits)} />
       </div>`}
       <div class="ac-when">
         <span class="ac-when-day">${fmtDateLong(appt.date)}</span>
