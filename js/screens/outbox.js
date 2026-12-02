@@ -9,6 +9,8 @@ import { computeOutbox, defaultLinkFor, activation, markFor, markPatch } from '.
 import { manualSender, apiState, sendsItself } from '../lib/senders.js';
 import { getMessage } from '../lib/messages.js';
 import { waOpen } from '../lib/wa-open.js';
+import { ownerTouch } from '../lib/bot-touch.js';
+import { syncInfo } from '../boot.js';
 
 async function load(s) {
   const [settings, clients, appointments] = await Promise.all([s.getSettings(), s.listClients(), s.listAppointments({ includeCancelled: true })]);
@@ -67,6 +69,7 @@ function Item({ it, kind, today, opened, setOpened, failed = null }) {
 
   const done = async (via, msg) => {
     if (busy) return;
+    if (via === 'manual') ownerTouch(syncInfo(), it.to);
     setBusy(true);
     try {
       await markItem(it, via);
@@ -100,7 +103,7 @@ function Item({ it, kind, today, opened, setOpened, failed = null }) {
         <${Button} onClick=${() => done('manual', 'סומן שנשלחה')} disabled=${busy}>כן, נשלחה</${Button}>
         <${Button} kind="soft" onClick=${() => setOpened((o) => { const n = { ...o }; delete n[it.key]; return n; })}>לא</${Button}>`
       : html`<${Button} ...${waOpen(prep.href)} icon="whatsapp"
-          onClick=${() => setOpened((o) => ({ ...o, [it.key]: 1 }))}>שליחה בוואטסאפ</${Button}>`)}
+          onClick=${() => { ownerTouch(syncInfo(), it.to); setOpened((o) => ({ ...o, [it.key]: 1 })); }}>שליחה בוואטסאפ</${Button}>`)}
     ${kind === 'due' && prep.long && html`<${Button} kind="soft" onClick=${copy}>העתקת הטקסט</${Button}>`}
     ${kind !== 'later' && kind !== 'auto' && html`<${TextButton} class="ob-skip" onClick=${skip} disabled=${busy}>דילוג</${TextButton}>`}
   </${Card}>`;

@@ -8,6 +8,8 @@ import { formatPhone, fmtBirth, apptTotal, apptDiscount, lastNextStep, visitSumm
 import { fmtDate, fmtTime, todayYmd, nowMin } from '../lib/time.js';
 import { fmtMoney } from '../ui/bits.js';
 import { waOpen } from '../lib/wa-open.js';
+import { ownerTouch } from '../lib/bot-touch.js';
+import { syncInfo } from '../boot.js';
 
 const treatmentOf = (a) => (a.items || []).map((i) => i.shortName || i.name).join(' + ') || 'בלי טיפול';
 
@@ -47,7 +49,7 @@ export default function ClientCard({ params }) {
       <div class="cl-phone">
         <span class="cl-phone-num"><bdi dir="ltr">${formatPhone(client.phone)}</bdi></span>
         <${IconButton} icon="phone" label="חיוג" href=${'tel:' + client.phone} />
-        <${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen('https://wa.me/' + digits)} />
+        <${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen('https://wa.me/' + digits)} onClick=${() => ownerTouch(syncInfo(), client.phone)} />
       </div>
       ${client.callBefore && html`<${Notice} kind="warn" icon="phone">לא קורא/ת הודעות · להתקשר לפני כל תור</${Notice}>`}
       ${client.marketingOptOut && html`<div class="cl-line cl-optout">בלי הודעות פרסום${client.optOutAt ? ' · מאז ' + fmtDate(todayYmd(new Date(client.optOutAt))) : ''}</div>`}

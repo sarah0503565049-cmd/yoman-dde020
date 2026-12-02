@@ -85,6 +85,13 @@ export function invoiceNoOf(a) {
 }
 
 export const MORNING_STALE_MIN = 45;
+function stopText(stop) {
+  if (stop === 'key') return 'המפתח של מורנינג לא עובד';
+  if (stop === 'no-key') return 'חסר המפתח של מורנינג בשרת';
+  if (stop === 'no-from') return 'חסר התאריך שממנו מפיקים';
+  if (stop.startsWith('flood')) return 'יותר מדי תשלומים מחכים בבת אחת';
+  return stop;
+}
 export function morningState(a, settings, now = Date.now()) {
   if (!a || !a.payment || !morningOn(settings) || !morningMethods(settings).includes(a.payment.method)) return null;
   const r = (settings && settings.morningApi) || {};
@@ -97,5 +104,7 @@ export function morningState(a, settings, now = Date.now()) {
   if (fl) return { kind: 'failed', text: `מורנינג לא הפיקה: ${fl.error || 'סירוב'}. להפיק ביד` };
   const p = find(r.problems);
   if (p) return { kind: 'problem', text: `לא יוצאת לבד: ${p.problem}. להפיק ביד` };
+  const stop = String(r.stop || '');
+  if (stop && !stop.startsWith('flood-shop')) return { kind: 'stopped', text: `החשבוניות האוטומטיות עצרו: ${stopText(stop)}. לבדוק במורנינג לפני שמפיקים ביד` };
   return { kind: 'auto', text: 'יוצאת לבד ממורנינג, תוך כמה דקות' };
 }

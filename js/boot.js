@@ -311,6 +311,10 @@ async function real(root, cfg, link, { startApp, fail }) {
           const { error } = await client.from('bot_notes').update({ done_at: new Date().toISOString() }).eq('id', id);
           if (error) throw error;
         },
+        touch: async (phone) => {
+          const { error } = await client.rpc('bot_owner_touch', { p_phone: phone });
+          if (error) throw error;
+        },
       },
     };
     if (!(await startApp(root))) return;

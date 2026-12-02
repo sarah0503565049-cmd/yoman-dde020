@@ -7,6 +7,7 @@ import { todayYmd, nowMin, fmtTime, fmtDayMonth, addDays } from '../lib/time.js'
 import { formatPhone } from '../lib/model.js';
 import { waLink } from '../lib/senders.js';
 import { waOpen } from '../lib/wa-open.js';
+import { ownerTouch } from '../lib/bot-touch.js';
 import { botQuiet } from '../lib/bot-status.js';
 
 const POLL_MS = 60 * 1000;
@@ -56,7 +57,7 @@ function NoteRow({ n, sub, children }) {
 }
 const contact = (n) => html`
   ${n.phone && html`<${IconButton} icon="phone" label="חיוג" href=${'tel:' + n.phone} />`}
-  ${n.phone && html`<${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen(waLink(n.phone))} />`}`;
+  ${n.phone && html`<${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen(waLink(n.phone))} onClick=${() => ownerTouch(syncInfo(), n.phone)} />`}`;
 
 export function BotCard({ settings }) {
   const today = todayYmd();

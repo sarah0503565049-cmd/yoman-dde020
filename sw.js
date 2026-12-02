@@ -1,5 +1,5 @@
 
-const CACHE = 'torim-v23';
+const CACHE = 'torim-v24';
 const CORE = [
   './',
   'index.html',
@@ -28,6 +28,7 @@ const CORE = [
   'js/lib/outbox.js',
   'js/lib/senders.js',
   'js/lib/wa-open.js',
+  'js/lib/bot-touch.js',
   'js/screens/outbox.js',
   'js/screens/bot-home.js',
   'js/lib/bot-status.js',
