@@ -23,6 +23,8 @@ export const isClosed = (a) => a.status === 'paid' || a.status === 'free';
 
 export const isVisit = (a) => a.status === 'arrived' || a.status === 'paid' || a.status === 'free';
 
+export const awaitsPayment = (a) => a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived';
+
 export function freeValue(a) {
   if (a.status !== 'free') return 0;
   return (a.items || []).reduce((s, it) => s + (Number(it.listPrice) || Number(it.price) || 0), 0);
@@ -277,7 +279,7 @@ export function apptVisual(a, today, nowMinutes, isNewClient) {
   return {
     tone,
     free: a.status === 'free',
-    unpaid: past && (a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived'),
+    unpaid: past && awaitsPayment(a),
     thumb: a.status === 'confirmed',
     star: !!isNewClient,
   };

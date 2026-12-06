@@ -59,3 +59,8 @@
 .msg-vars { display: flex; flex-direction: column; gap: 4px; }
 .msg-var { font-size: var(--fs-sub); color: var(--ink); text-align: justify; text-wrap: pretty; overflow-wrap: anywhere; }
 .msg-var b { color: var(--espresso); font-weight: 700; }
+
+.item-img { display: flex; align-items: center; gap: var(--g3); }
+.item-img-circle { flex: none; width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--gold-soft); }
+.item-img-circle.is-empty { display: grid; place-items: center; background: var(--cream); color: var(--ink); }
+.item-img-actions { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--g1); }

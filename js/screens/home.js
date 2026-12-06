@@ -20,6 +20,7 @@ import {
   apptEnd, apptTotal, apptVisual, callsDue, firstVisitIds, isActive, needsNextAppointment, whoOf,
 } from '../lib/model.js';
 
+const reminded = (a) => !!(a.msgs && a.msgs['pay-reminder'] && a.msgs['pay-reminder'].via !== 'skip');
 const range = (a) => `${fmtTime(a.startMin)} עד ${fmtTime(apptEnd(a))}`;
 const treat = (a) => (a.items || []).map((it) => it.shortName || it.name).join(' + ');
 const firstServiceId = (a) => (a.items && a.items[0] && a.items[0].serviceId) || '';
@@ -194,7 +195,7 @@ export default function Home() {
       <${Notice} kind="warn" icon="coin">${unpaid.length === 1 ? 'תור אחד שעבר ועוד לא שולם' : `${unpaid.length} תורים שעברו ועוד לא שולמו`}</${Notice}>
       <${List}>
         ${unpaid.map((a) => html`<${Row} key=${a.id} href=${'/appt/' + a.id} title=${whoAt(a)}
-          sub=${`${fmtDayMonth(a.date)} · ${fmtTime(a.startMin)} · ${treat(a)}`}
+          sub=${`${fmtDayMonth(a.date)} · ${fmtTime(a.startMin)} · ${treat(a)}${reminded(a) ? ' · נשלחה תזכורת' : ''}`}
           right=${html`<${Money} value=${apptTotal(a)} />`} />`)}
       </${List}>
     </${Section}>`}

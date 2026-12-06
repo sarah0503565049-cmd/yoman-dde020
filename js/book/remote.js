@@ -52,6 +52,8 @@ export function servicesOf(open) {
   return (open.services || []).map((s) => ({
     id: s.id, name: s.name, shortName: s.shortName, category: s.category, kind: s.kind || 'treatment',
     price: s.price, durationMin: s.durationMin, travelMin: Number(s.travelMin) || 0, sort: s.sort, active: true,
+    about: typeof s.about === 'string' ? s.about : '', priceNote: typeof s.priceNote === 'string' ? s.priceNote : '',
+    image: typeof s.image === 'string' ? s.image : null,
   }));
 }
 

@@ -5,7 +5,7 @@ import {
   reminderTimes, reviewTime, afterCareFor, afterCareTime, payReminderTime, comeBackTime, birthdayTime,
   isQuiet, outOfQuiet, LINKS,
 } from './messages.js';
-import { apptTotal, apptTravel, firstVisitIds, isVisit, normalizePhone } from './model.js';
+import { apptTotal, apptTravel, awaitsPayment, firstVisitIds, isVisit, normalizePhone } from './model.js';
 
 export const WINDOWS = {
   reminder24EndBeforeStartMin: 120,    // 5ב: לא שולחים פחות משעתיים לפני התור
@@ -211,10 +211,10 @@ export function computeOutbox(state, now, opt = {}) {
         const hours = careId === 'after-plasma' ? WINDOWS.afterPlasmaHours : WINDOWS.afterFungusHours;
         push(apptCand(a, careId, { dueAt, expireAt: plus(dueAt, hours * 60) }));
       }
-      if (a.status === 'arrived' && !markOn(a, 'pay-reminder', false)) {
-        const dueAt = payReminderTime(a, client);
-        push(apptCand(a, 'pay-reminder', { dueAt, expireAt: plus(dueAt, WINDOWS.payReminderDays * 1440), extra: { 'סכום': String(apptTotal(a)) } }));
-      }
+    }
+    if (awaitsPayment(a) && !held && a.date <= now.date && !markOn(a, 'pay-reminder', false)) {
+      const dueAt = payReminderTime(a, client);
+      push(apptCand(a, 'pay-reminder', { dueAt, expireAt: plus(dueAt, WINDOWS.payReminderDays * 1440), extra: { 'סכום': String(apptTotal(a)) } }));
     }
   }
 
@@ -306,6 +306,21 @@ export function computeOutbox(state, now, opt = {}) {
   const order = (x, y) => abs(x.dueAt) - abs(y.dueAt) || (x.key < y.key ? -1 : 1);
   for (const k of ['due', 'later', 'notSendable']) out[k].sort(order);
   return out;
+}
+
+export function payReminderNow(appt, client, settings = {}) {
+  const msg = getMessage('pay-reminder');
+  if (!client || !mayReceive(msg, client)) return { reason: 'ללקוח/ה הזה/ו לא נשלחות הודעות' };
+  const to = sendablePhone(client.phone);
+  if (!to) return { reason: 'אין מספר נייד שאפשר לשלוח אליו בוואטסאפ' };
+  const vars = varsFor(appt, client, { settings, 'סכום': String(apptTotal(appt)) });
+  const text = messageText(msg, settings);
+  const missing = missingVars(text, vars);
+  if (missing.length) return { reason: reasonFor(msg, missing, appt, String(settings.linkBase || '').trim()).text };
+  return {
+    key: `${appt.id}|pay-reminder|now`, msgId: msg.id, n: msg.n, title: msg.title, apptId: appt.id, clientId: client.id, clientName: client.name,
+    to, text: fillMessage(text, vars), target: 'appt', markId: appt.id, markKey: 'pay-reminder', slot: slotOf(appt),
+  };
 }
 
 export function markFor(item, via, atIso) {

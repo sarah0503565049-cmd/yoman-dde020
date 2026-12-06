@@ -274,3 +274,5 @@ html.bk-noscroll, html.bk-noscroll body { overflow: hidden; }
 .bk-end img { width: auto; height: 120px; }
 
 .bk-loading { flex: 1; display: grid; place-items: center; min-height: 60vh; }
+
+.bk-price-note { color: var(--espresso); text-align: justify; text-wrap: pretty; }

@@ -10,11 +10,13 @@ import { back as routerBack, go, afterPendingPop } from '../router.js';
 import { getStore } from '../data/store.js';
 import {
   STATUS, CANCELLED_BY, FREE_REASONS, apptTotal, apptDiscount, apptEnd, findConflicts, formatPhone, callReminderOn, callDaysOf, callDate,
-  forLine, addProduct, isProductItem, itemLabel,
+  forLine, addProduct, isProductItem, itemLabel, isPast,
 } from '../lib/model.js';
+import { payReminderNow, markFor, markPatch } from '../lib/outbox.js';
+import { waLink } from '../lib/senders.js';
 import { TillLine } from './till-lines.js';
 import { expandBlocks } from '../lib/recur.js';
-import { fmtDateLong, fmtTime, fmtDuration, todayYmd } from '../lib/time.js';
+import { fmtDateLong, fmtDayMonth, fmtTime, fmtDuration, todayYmd, nowMin } from '../lib/time.js';
 import { methodsOn, unpayWarning, invoiceNoOf } from '../lib/invoices.js';
 import { REVIEW_LINE } from '../lib/online-text.js';
 import { GROW_METHOD, growPayOn, payState, backUrl } from '../lib/grow-pay.js';
@@ -258,6 +260,36 @@ function CancelSheet({ open, busy, onClose, onSubmit }) {
   </${Sheet}>`;
 }
 
+function PayReminder({ appt, client, settings }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const it = payReminderNow(appt, client, settings || {});
+  const last = appt.msgs && appt.msgs['pay-reminder'];
+  const lastDay = last && last.via !== 'skip' && last.at && !Number.isNaN(Date.parse(last.at)) ? todayYmd(new Date(last.at)) : null;
+  const done = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const s = getStore();
+      const row = await s.getAppointment(appt.id);
+      await s.patchAppointment(appt.id, markPatch(row, 'pay-reminder', markFor(it, 'manual', new Date().toISOString())));
+      setAsking(false);
+      toast('סומן שנשלחה');
+    } catch (e) { toast(errText(e)); }
+    setBusy(false);
+  };
+  return html`<${Card} class="ac-pay">
+    ${lastDay && html`<p class="ac-note">תזכורת תשלום נשלחה ב-${fmtDayMonth(lastDay)}${last.via === 'api' ? ', לבד בוואטסאפ' : ''}</p>`}
+    ${it.reason ? html`<${Notice} kind="warn">${it.reason}</${Notice}>`
+      : asking
+        ? html`<p class="ob-ask">נשלחה ההודעה?</p>
+          <${Button} onClick=${done} disabled=${busy}>כן, נשלחה</${Button}>
+          <${Button} kind="soft" onClick=${() => setAsking(false)}>לא</${Button}>`
+        : html`<${Button} kind="soft" icon="whatsapp" ...${waOpen(waLink(it.to, it.text))}
+            onClick=${() => { ownerTouch(syncInfo(), it.to); setAsking(true); }}>תזכורת תשלום בוואטסאפ</${Button}>`}
+  </${Card}>`;
+}
+
 export default function ApptCard({ params }) {
   const { data, loading } = useData(async (s) => {
     const appt = await s.getAppointment(params.id);
@@ -449,6 +481,8 @@ export default function ApptCard({ params }) {
         ? html`<p class="ac-note">סומן שהתקשרת</p>`
         : html`<${Button} kind="soft" class="ac-callbtn" icon="phone" onClick=${called}>התקשרתי</${Button}>`)}
     </${Card}>`}
+
+    ${open && st !== 'pending' && st !== 'noshow' && isPast(appt, todayYmd(), nowMin()) && html`<${PayReminder} appt=${appt} client=${client} settings=${settings} />`}
 
     ${st === 'pending' && html`<${Button} onClick=${approve}>אישור התור</${Button}>`}
     ${appt.needsReview === true && st !== 'cancelled' && html`<${Notice} kind="warn" icon="check">${REVIEW_LINE}</${Notice}>

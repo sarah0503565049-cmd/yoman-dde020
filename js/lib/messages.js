@@ -171,7 +171,7 @@ export const MESSAGES = [
   {
     id: 'pay-reminder', n: '18', group: 'after', kind: 'service', link: null, vars: ['שם', 'תאריך', 'סכום', 'פייבוקס', 'חשבון'],
     title: 'תזכורת על תשלום',
-    when: 'יומיים אחרי ביקור שלא שולם, ב-10:00, פעם אחת. וגם בלחיצה מהבית.',
+    when: 'יומיים אחרי תור שעבר ולא שולם, ב-10:00, פעם אחת. וגם בלחיצה מכרטיס התור.',
     text: 'היי {שם}, מה שלומך?\nתזכורת: התשלום על הביקור בתאריך {תאריך}, סכום {סכום} ₪.\nכשנוח לך, אפשר לשלם באחת הדרכים:\n• פייבוקס: {פייבוקס}\n• העברה בנקאית: {חשבון}\n• כרטיס אשראי\nתודה רבה, שרה',
   },
   {
@@ -229,6 +229,7 @@ export function fillMessage(text, vars = {}) {
 
 const LINK_LINE = /^\s*(?:https?:\/\/\S+|\{קישור\})\s*$/;
 const BULLET_LINE = /^\s*•/;
+const AD_LINE = /^\s*פרסומת\s*$/;
 export function spaceMessage(text) {
   const blocks = [];
   for (const line of String(text || '').split('\n')) {
@@ -236,6 +237,7 @@ export function spaceMessage(text) {
     const cur = blocks[blocks.length - 1];
     const last = cur && cur[cur.length - 1];
     const attach = !!cur && (LINK_LINE.test(line)
+      || (cur.length === 1 && AD_LINE.test(cur[0]))
       || (BULLET_LINE.test(line) && (BULLET_LINE.test(last) || /:\s*$/.test(last))));
     if (attach) cur.push(line); else blocks.push([line]);
   }

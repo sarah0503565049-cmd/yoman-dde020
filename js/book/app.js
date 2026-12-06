@@ -8,6 +8,7 @@ import { DAY_NAMES, dow, parts, fmtTime, fmtDuration, fmtDateLong, isYmd, todayY
 import { BirthInput } from '../ui/birth-input.js';
 import { BOOK } from './config.js';
 import { HERO, LOGO, BUTTONS, TREATMENTS } from './content.js';
+import { svcContent } from '../lib/svc-about.js';
 import { CLIENT_OPTIONS, createBookRemote, createRemoteSource, createMyRemote } from './remote.js';
 import { mountCaptcha } from './captcha.js';
 import { CLINIC_WAY, WAZE } from '../lib/messages.js';
@@ -234,7 +235,7 @@ const readChosen = () => { try { return sessionStorage.getItem(SVC_KEY); } catch
 const writeChosen = (id) => { try { sessionStorage.setItem(SVC_KEY, id); } catch { /* בלי אחסון: בלי סימון */ } };
 
 function TreatmentTile({ svc, chosen }) {
-  const c = TREATMENTS[svc.id] || {};
+  const c = svcContent(svc, TREATMENTS[svc.id]);   // מה שבעלת העסק כתבה והעלתה בפריט גובר על מה שבקוד (06/12/2026)
   const img = c.image;
   const wa = publicMode(svc, CFG) === 'whatsapp';
   const len = slotLength(svc, CFG);
@@ -334,7 +335,7 @@ function PickButton({ id, icon, label, value, disabled, onClick }) {
 }
 
 function TreatmentScreen({ svc, query }) {
-  const c = TREATMENTS[svc.id] || {};
+  const c = svcContent(svc, TREATMENTS[svc.id]);   // מה שבעלת העסק כתבה והעלתה בפריט גובר על מה שבקוד (06/12/2026)
   const wa = publicMode(svc, CFG) === 'whatsapp';
   const [days, setDays] = useState(wa ? [] : null);
   const [offline, setOffline] = useState(false);
@@ -368,6 +369,7 @@ function TreatmentScreen({ svc, query }) {
   return html`<${Shell} backTo="/" foot=${foot}>
     <div class="bk-detail-head"><h1>${nameOf(svc.name)}</h1></div>
     <${Meta} svc=${svc} />
+    ${CFG.showPrices && c.priceNote && html`<p class="bk-price-note">${c.priceNote}</p>`}
     ${!days && !offline && html`<${Loading} />`}
     ${!days && offline && html`<${Offline} onRetry=${loadDays} />`}
     ${!wa && days && days.length === 0 && html`<${Notice} title="אין כרגע שעות פנויות לטיפול הזה" /><${WhatsAppBook} />`}
