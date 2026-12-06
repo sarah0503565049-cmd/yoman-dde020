@@ -1,6 +1,7 @@
 
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
-import { Page, Section, Card, List, Row, Button, Field, Select, Toggle, Loader, Dot, toast, confirmSheet } from '../ui/bits.js';
+import { Page, Section, Card, List, Row, Button, Field, Select, Toggle, TextInput, Loader, Dot, toast, confirmSheet } from '../ui/bits.js';
+import { cleanPayInfo, PAYBOX_MAX, BANK_MAX } from '../lib/pay-info.js';
 import { useData } from '../ui/hooks.js';
 import { getStore } from '../data/store.js';
 import { DAY_NAMES, timeOptions } from '../lib/time.js';
@@ -86,6 +87,42 @@ function ClinicHours({ settings }) {
   </${Card}>`;
 }
 
+function PayInfo({ settings }) {
+  const cur = settings.payInfo || {};
+  const [paybox, setPaybox] = useState(cur.paybox || '');
+  const [bank, setBank] = useState(cur.bank || '');
+  const [error, setError] = useState('');
+  useEffect(() => { setPaybox(cur.paybox || ''); setBank(cur.bank || ''); setError(''); }, [cur.paybox, cur.bank]);
+
+  const chk = cleanPayInfo({ paybox, bank });
+  const changed = chk.value.paybox !== String(cur.paybox || '').trim() || chk.value.bank !== String(cur.bank || '').trim();
+  const submit = async () => {
+    if (chk.error) { setError(chk.error); return; }
+    setError('');
+    if (chk.complete && !cleanPayInfo(cur).complete) {
+      const ok = await confirmSheet({
+        title: 'לשמור את פרטי התשלום?',
+        text: 'מהרגע הזה תזכורות התשלום יוצאות לבד. תזכורת שכבר הגיע זמנה תצא תוך כמה דקות.',
+        ok: 'שמירה', cancel: 'חזרה',
+      });
+      if (!ok) return;
+    }
+    await save({ payInfo: chk.value });
+    setPaybox(chk.value.paybox);
+    setBank(chk.value.bank);
+  };
+  return html`<${Card} class="pay-info-card">
+    <${Field} label="מספר פייבוקס">
+      <${TextInput} type="tel" inputmode="tel" value=${paybox} onChange=${setPaybox} maxlength=${PAYBOX_MAX} placeholder="050-1234567" />
+    </${Field}>
+    <${Field} label="העברה בנקאית" error=${error}>
+      <${TextInput} value=${bank} onChange=${setBank} maxlength=${BANK_MAX} placeholder="בנק, סניף, מספר חשבון" />
+    </${Field}>
+    ${!chk.complete && html`<p class="sub card-note">בלי שני הפרטים תזכורת התשלום לא יוצאת.</p>`}
+    <${Button} onClick=${submit} disabled=${!changed}>שמירה</${Button}>
+  </${Card}>`;
+}
+
 const SYNC_TEXT = {
   synced: 'הכול שמור ומסונכרן',
   pending: 'שומר...',
@@ -145,6 +182,11 @@ export default function More() {
             <${Select} value=${settings.returnWeeks} onChange=${(v) => save({ returnWeeks: v })} options=${RETURN_OPTS} />
           </${Field}>
         </${Card}>
+      </${Section}>
+
+      <${Section} title="פרטי תשלום להודעות">
+        <p class="sub card-note">נכנסים לתזכורת התשלום שיוצאת יומיים אחרי ביקור שלא שולם, ולתזכורת שנשלחת מכרטיס התור.</p>
+        <${PayInfo} settings=${settings} />
       </${Section}>
 
       <${Section} title="זמן ניקיון אחרי טיפול">
