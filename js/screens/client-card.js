@@ -10,6 +10,19 @@ import { fmtMoney } from '../ui/bits.js';
 import { waOpen } from '../lib/wa-open.js';
 import { ownerTouch } from '../lib/bot-touch.js';
 import { syncInfo } from '../boot.js';
+import { getStore } from '../data/store.js';
+import { toast } from '../ui/bits.js';
+import { genderOnSave } from '../lib/gender.js';
+import { GenderChips } from '../ui/gender-chips.js';
+
+async function saveGender(client, g) {
+  try {
+    await getStore().saveClient({ ...client, ...genderOnSave(client, { name: client.name, gender: g, touched: true }) });
+    toast('נשמר');
+  } catch (e) {
+    toast(e && e.message ? e.message : 'השמירה נכשלה');
+  }
+}
 
 const treatmentOf = (a) => (a.items || []).map((i) => i.shortName || i.name).join(' + ') || 'בלי טיפול';
 
@@ -51,6 +64,7 @@ export default function ClientCard({ params }) {
         <${IconButton} icon="phone" label="חיוג" href=${'tel:' + client.phone} />
         <${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen('https://wa.me/' + digits)} onClick=${() => ownerTouch(syncInfo(), client.phone)} />
       </div>
+      <${GenderChips} value=${client.gender ?? null} onChange=${(g) => saveGender(client, g)} />
       ${client.callBefore && html`<${Notice} kind="warn" icon="phone">לא קורא/ת הודעות · להתקשר לפני כל תור</${Notice}>`}
       ${client.marketingOptOut && html`<div class="cl-line cl-optout">בלי הודעות פרסום${client.optOutAt ? ' · מאז ' + fmtDate(todayYmd(new Date(client.optOutAt))) : ''}</div>`}
       ${next && html`<${Notice} class="is-usertext" icon="edit">

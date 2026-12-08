@@ -10,6 +10,8 @@ import { getStore } from '../data/store.js';
 import { formatPhone, birthFromParts } from '../lib/model.js';
 import { ME_ERRORS } from '../lib/booking.js';
 import { todayYmd } from '../lib/time.js';
+import { genderOnSave } from '../lib/gender.js';
+import { GenderChips } from '../ui/gender-chips.js';
 
 const PAY_DAYS_OPTIONS = [
   { value: null, label: 'יומיים אחרי הביקור (כמו כולם)' },
@@ -43,6 +45,8 @@ function ClientForm({ client }) {
   const [weeks, setWeeks] = useState(client ? client.returnWeeks ?? null : null);
   const [payDays, setPayDays] = useState(client ? client.payReminderDays ?? null : null);
   const [notes, setNotes] = useState(client ? client.notes || '' : '');
+  const [gender, setGender] = useState(client ? client.gender ?? null : null);
+  const [genderTouched, setGenderTouched] = useState(false);
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -72,6 +76,7 @@ function ClientForm({ client }) {
         returnWeeks: weeks,
         payReminderDays: payDays,
         notes: notes.trim(),
+        ...genderOnSave(client, { name, gender, touched: genderTouched }),
       });
       toast('נשמר');
       if (isNew) replace('/client/' + saved.id);
@@ -99,6 +104,9 @@ function ClientForm({ client }) {
     onSubmit=${save} footer=${footer}>
     <${Field} label="שם מלא" error=${err.name}>
       <${TextInput} value=${name} onChange=${setName} autocomplete="off" />
+    </${Field}>
+    <${Field} label="ז׳ / נ׳" hint="חן פונה לפי זה. אפשר להשאיר ריק">
+      <${GenderChips} value=${gender} onChange=${(g) => { setGender(g); setGenderTouched(true); }} />
     </${Field}>
     <${Field} label="טלפון" error=${err.phone}>
       <${TextInput} type="tel" value=${phone} onChange=${setPhone} inputmode="tel" autocomplete="off" />
