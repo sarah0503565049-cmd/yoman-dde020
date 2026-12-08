@@ -342,7 +342,7 @@ export default function Calendar({ params, query }) {
     try {
       if (ev.kind === 'a') {
         const a = ev.a;
-        const conf = findConflicts({ date: d, startMin, durationMin: a.durationMin, items: a.items },
+        const conf = findConflicts({ date: d, startMin, durationMin: a.durationMin, items: a.items, homeVisit: a.homeVisit || null },
           L.data.appts.filter((x) => x.date === d), expandBlocks(L.data.blocks, d, d),
           { ignoreApptId: a.id, bufferMin: L.data.settings.bufferMin });
         if (conf.length) {

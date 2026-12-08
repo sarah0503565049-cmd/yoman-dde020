@@ -228,6 +228,10 @@ export function apptTravel(a) {
   return Math.max(0, Number(a.travelMin) || 0, ...(a.items || []).map((it) => Number(it && it.travelMin) || 0));
 }
 
+export const HOME_AREA_IDS = ['jerusalem', 'modiin', 'beit-shemesh', 'moshavim'];
+export const homeAreaGap = (a, b) => (a && a === b && HOME_AREA_IDS.includes(a) ? 50 : 80);
+const homeAreaOf = (a) => (a && a.homeVisit && a.homeVisit.area) || null;
+
 export function findConflicts(cand, appts, blockInstances, opt = {}) {
   const out = [];
   const buffer = Math.max(0, Number(opt.bufferMin) || 0);
@@ -241,6 +245,11 @@ export function findConflicts(cand, appts, blockInstances, opt = {}) {
     const aFrom = a.startMin - tA;
     const aTo = a.startMin + a.durationMin + tA;
     const real = rangesOverlap(cand.startMin, cand.durationMin, a.startMin, a.durationMin);
+    if (!real && tA > 0 && tC > 0) {
+      const gap = cand.startMin >= a.startMin + a.durationMin ? cand.startMin - (a.startMin + a.durationMin) : a.startMin - candEnd;
+      if (gap < homeAreaGap(homeAreaOf(cand), homeAreaOf(a))) out.push({ type: 'appointment', startMin: aFrom, durationMin: aTo - aFrom, travel: true, ref: a });
+      continue;
+    }
     if (real || (cFrom < aTo && aFrom < cTo)) {
       out.push(!real && tA > 0
         ? { type: 'appointment', startMin: aFrom, durationMin: aTo - aFrom, travel: true, ref: a }

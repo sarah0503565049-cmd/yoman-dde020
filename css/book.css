@@ -276,3 +276,7 @@ html.bk-noscroll, html.bk-noscroll body { overflow: hidden; }
 .bk-loading { flex: 1; display: grid; place-items: center; min-height: 60vh; }
 
 .bk-price-note { color: var(--espresso); text-align: justify; text-wrap: pretty; }
+
+.bk-pay-n { display: flex; align-items: center; gap: var(--g2); margin-top: var(--g2); }
+.bk-pay-n .select { width: 96px; flex: none; }
+.bk-pay-go { margin-top: var(--g2); }

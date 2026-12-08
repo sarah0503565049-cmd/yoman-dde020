@@ -197,11 +197,10 @@ export function computeOutbox(state, now, opt = {}) {
       }
     }
 
-    if (a.invoice && a.invoice.no && invoiceLink(a) && !markOn(a, 'receipt', false)) {
+    if (a.invoice && a.invoice.no && invoiceLink(a) && !markOn(a, 'receipt', false) && !markOn(a, 'receipt-later', false)) {
       const w = wallOf(a.invoice.at);
       if (!w) out.dropped.push({ key: `${a.id}|receipt`, msgId: 'receipt', reason: 'no-invoice-time' });
-      else if (w.date !== a.date) out.dropped.push({ key: `${a.id}|receipt`, msgId: 'receipt', reason: 'receipt-other-day' });
-      else push(apptCand(a, 'receipt', { dueAt: w, expireAt: dayEnd(w), eventAt: true }));
+      else push(apptCand(a, w.date === a.date ? 'receipt' : 'receipt-later', { dueAt: w, expireAt: dayEnd(w), eventAt: true }));
     }
 
     if (isVisit(a) && a.date <= now.date) {

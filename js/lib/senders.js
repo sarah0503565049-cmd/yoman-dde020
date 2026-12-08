@@ -1,5 +1,5 @@
 
-import { MESSAGES, getMessage, messageText, fillMessage, sampleVars, CLINIC_WAY } from './messages.js';
+import { MESSAGES, getMessage, messageText, fillMessage, sampleVars, CLINIC_WAY, CARD_VAR, CARD_LINK_TEXT, CARD_OPEN_VAR, CARD_OPEN_TEXT, cardOpenFor, cardPayOn } from './messages.js';
 
 export function waLink(phone, text) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -25,11 +25,13 @@ export const templateCategory = (msg) => (msg.kind === 'marketing' || MARKETING_
 const META_BODY_MAX = 1024;
 const PAY_KEYS = { 'פייבוקס': 'paybox', 'חשבון': 'bank' };
 
-export function toTemplate(msg, settings = null, { home = false } = {}) {
+export function toTemplate(msg, settings = null, { home = false, card = false } = {}) {
   const text = messageText(msg, settings);
   const pay = (settings && settings.payInfo) || {};
   const fixed = {};
   if (msg.vars.includes('הדרך')) fixed['הדרך'] = home ? '' : CLINIC_WAY;
+  if (msg.vars.includes(CARD_VAR)) fixed[CARD_VAR] = card ? CARD_LINK_TEXT : '';
+  if (msg.vars.includes(CARD_OPEN_VAR)) fixed[CARD_OPEN_VAR] = cardOpenFor(card);
   for (const [k, f] of Object.entries(PAY_KEYS)) if (msg.vars.includes(k) && String(pay[f] || '').trim()) fixed[k] = String(pay[f]).trim();
   const filled = fillMessage(text, fixed);
   const params = [];
@@ -47,7 +49,7 @@ export function toTemplate(msg, settings = null, { home = false } = {}) {
   return {
     msgId: msg.id,
     n: msg.n,
-    name: `torim_${msg.id.replace(/-/g, '_')}${home ? '_home' : ''}`,
+    name: templateBase(msg, home, card),
     language: 'he',
     category: cat,
     metaCategory: cat === 'marketing' ? 'MARKETING' : 'UTILITY',
@@ -63,13 +65,14 @@ export function listTemplates(settings = null) {
   for (const msg of MESSAGES) {
     out.push(toTemplate(msg, settings));
     if (msg.vars.includes('הדרך')) out.push(toTemplate(msg, settings, { home: true }));
+    if (msg.vars.includes(CARD_VAR) && cardPayOn(settings)) out.push(toTemplate(msg, settings, { card: true }));
   }
   return out;
 }
 
 export function templatePayload(item, settings = null) {
   const msg = getMessage(item.msgId);
-  const tpl = toTemplate(msg, settings, { home: !!item.vars && item.vars['הדרך'] === '' });
+  const tpl = toTemplate(msg, settings, { home: homeOf(msg, item), card: cardOf(msg, item) });
   return {
     to: item.to,
     template: tpl.name,
@@ -94,7 +97,19 @@ export function createProviderSender({ id = 'provider', transport, settings = nu
 
 export { META_BODY_MAX };
 
-export const templateBase = (msg, home = false) => `torim_${msg.id.replace(/-/g, '_')}${home ? '_home' : ''}`;
+export const templateBase = (msg, home = false, card = false) => `torim_${msg.id.replace(/-/g, '_')}${home ? '_home' : ''}${card ? '_card' : ''}`;
+
+const homeOf = (msg, item) => msg.vars.includes('הדרך') && !!item.vars && item.vars['הדרך'] === '';
+const cardOf = (msg, item) => msg.vars.includes(CARD_VAR) && !!item.vars && !!item.vars[CARD_VAR];
+export const isCardItem = (item) => { const m = getMessage(item.msgId); return !!m && cardOf(m, item); };
+export function noCard(item) {
+  const was = String((item.vars && item.vars[CARD_VAR]) || '');
+  let text = was ? String(item.text || '').replace(was, '') : item.text;
+  if (was && item.vars && item.vars[CARD_OPEN_VAR] === '') text = String(text || '').replace(/(^|\n)(?=אפשר לשלם)/, `$1${CARD_OPEN_TEXT}`);
+  const vars = { ...(item.vars || {}), [CARD_VAR]: '' };
+  if (item.vars && CARD_OPEN_VAR in item.vars) vars[CARD_OPEN_VAR] = CARD_OPEN_TEXT;
+  return { ...item, vars, text };
+}
 
 export function numberParams(text) {
   const params = [];
@@ -144,19 +159,22 @@ export function paramProblem(v) {
   return null;
 }
 
+const API_SAMPLE_PAY = 'https://sarahbcosmetics.com/tor/book.html#/pay/3f9a0c2b7d1e4a6f8b5c0d2e4f6a8b1c';
 const API_SAMPLE = {
   'קישור': 'https://sarahbcosmetics.com/tor/book.html#/my/k7Qm2xPa',
   'פייבוקס': '050-0000000',
   'חשבון': 'בנק 00, סניף 000, חשבון 000000',
 };
 
-export function apiTemplates(msg, settings = null, { home = false } = {}) {
+export function apiTemplates(msg, settings = null, { home = false, card = false } = {}) {
   const text = messageText(msg, settings);
   const fixed = {};
   if (msg.vars.includes('הדרך')) fixed['הדרך'] = home ? '' : CLINIC_WAY;
+  if (msg.vars.includes(CARD_VAR)) fixed[CARD_VAR] = card ? CARD_LINK_TEXT : '';
+  if (msg.vars.includes(CARD_OPEN_VAR)) fixed[CARD_OPEN_VAR] = cardOpenFor(card);
   const pieces = splitForMeta(fillMessage(text, fixed));
-  const sample = { ...sampleVars(msg), ...API_SAMPLE };
-  const base = templateBase(msg, home);
+  const sample = { ...sampleVars(msg), ...API_SAMPLE, ...(card ? { 'קישור': API_SAMPLE_PAY } : {}) };
+  const base = templateBase(msg, home, card);
   const cat = templateCategory(msg) === 'marketing' ? 'MARKETING' : 'UTILITY';
   return pieces.map((p, i) => {
     const { body, params } = numberParams(p);
@@ -229,14 +247,14 @@ export function apiTemplateList(settings = null, ids = null) {
     if (ids && !ids.includes(msg.id)) continue;
     out.push(...apiTemplates(msg, settings));
     if (msg.vars.includes('הדרך')) out.push(...apiTemplates(msg, settings, { home: true }));
+    if (msg.vars.includes(CARD_VAR) && cardPayOn(settings)) out.push(...apiTemplates(msg, settings, { card: true }));
   }
   return out;
 }
 
 export function apiSendParts(item, settings = null) {
   const msg = getMessage(item.msgId);
-  const home = msg.vars.includes('הדרך') && !!item.vars && item.vars['הדרך'] === '';
-  return apiTemplates(msg, settings, { home }).map((t) => ({
+  return apiTemplates(msg, settings, { home: homeOf(msg, item), card: cardOf(msg, item) }).map((t) => ({
     base: t.base, part: t.part, parts: t.parts, body: t.body, language: t.language,
     values: t.params.map((k) => String((item.vars && item.vars[k]) ?? '')),
   }));
@@ -246,8 +264,7 @@ export const API_FRESH_MIN = 25;
 
 export function itemBase(item) {
   const msg = getMessage(item.msgId);
-  const home = msg.vars.includes('הדרך') && !!item.vars && item.vars['הדרך'] === '';
-  return templateBase(msg, home);
+  return templateBase(msg, homeOf(msg, item), cardOf(msg, item));
 }
 
 export function apiState(settings, now = new Date()) {
@@ -264,4 +281,5 @@ export function apiState(settings, now = new Date()) {
   };
 }
 
-export const sendsItself = (item, st) => st.on && st.alive && st.ready.has(itemBase(item)) && !st.failed.has(item.key);
+export const sendsItself = (item, st) => st.on && st.alive && !st.failed.has(item.key)
+  && (st.ready.has(itemBase(item)) || (isCardItem(item) && st.ready.has(itemBase(noCard(item)))));   // ‎_card עוד ממתינה ⇐ הרגילה

@@ -17,6 +17,7 @@ let demoStore = null;
 const store = () => demoStore || (demoStore = getStore());
 let live = null;
 let my = null;
+let payLink = null;
 let CFG = BOOK;
 const NAME_MAX = 60;   // השרת מקבל שם עד 60 תווים (db/booking.sql)
 
@@ -28,6 +29,23 @@ const TEXT = {
   captchaTitle: 'התור עוד לא נקבע',
   captchaText: 'בדיקת האבטחה של הדף לא עברה. אפשר ללחוץ שוב על "לקביעת התור", או לקבוע בוואטסאפ.',
 };
+const PAY = {
+  going: 'רגע אחד, מעבירה אותך לדף התשלום המאובטח',
+  paidTitle: 'התשלום כבר התקבל',
+  paidText: 'תודה רבה, הכול מסודר ואין צורך לשלם שוב.',
+  thanksTitle: 'התשלום התקבל, תודה רבה',
+  thanksText: 'שמחתי לראות אותך. לכל שאלה, אני כאן בוואטסאפ.',
+  goneTitle: 'הקישור הזה כבר לא פעיל',
+  goneText: 'אם עוד לא שילמת על הביקור, כתב/י לי בוואטסאפ ואשלח לך קישור חדש.',
+  earlyTitle: 'התשלום רק אחרי הטיפול',
+  earlyText: 'אפשר לשלם בקישור הזה אחרי שניפגש. לכל שאלה, אני כאן בוואטסאפ.',
+  failTitle: 'דף התשלום לא נפתח',
+  failText: 'אפשר לנסות שוב בעוד רגע. ואם נוח לך יותר, הפרטים לפייבוקס ולהעברה בנקאית כתובים בהודעה ששלחתי לך.',
+  payTitle: 'תשלום באשראי',
+  payButton: 'לתשלום',
+  payments: 'תשלומים',
+};
+const PAY_MAX = 3;
 const DONE_PENDING = 'אשלח לך אישור בוואטסאפ בהקדם 🤍';
 const MY = {
   title: 'התור', titleEm: 'שלך',
@@ -571,6 +589,47 @@ function MyOffline({ onRetry, backTo = null }) {
   </${Shell}>`;
 }
 
+function PayScreen({ token }) {
+  const [st, setSt] = useState('loading');
+  const [max, setMax] = useState(0);
+  const [npay, setNpay] = useState(1);
+  const go = (payments) => {
+    if (!payLink) { setSt('not_found'); return; }
+    setSt('loading');
+    payLink(token, location.href, payments).then((r) => {
+      if (r && r.state === 'open' && /^https:\/\//.test(r.url || '')) { setSt('going'); location.replace(r.url); return; }
+      if (r && r.state === 'choose' && r.max >= 1) { setMax(Math.min(PAY_MAX, r.max)); setSt('choose'); return; }
+      setSt((r && r.state) || 'fail');
+    }, () => setSt('fail'));
+  };
+  useEffect(() => go(null), [token]);
+  let body;
+  if (st === 'loading' || st === 'going') body = html`<${Notice} title=${PAY.going} /><${Loading} />`;
+  else if (st === 'choose') {
+    body = html`<${Notice} title=${PAY.payTitle} />
+      ${max > 1 && html`<div class="bk-pay-n">
+        <label class="field-label" for="bk-pay-n">${PAY.payments}</label>
+        <select id="bk-pay-n" class="input select" value=${String(npay)} onChange=${(e) => setNpay(Number(e.currentTarget.value) || 1)}>
+          ${Array.from({ length: max }, (_, i) => i + 1).map((n) => html`<option key=${n} value=${String(n)}>${n}</option>`)}
+        </select>
+      </div>`}
+      <button type="button" class="btn btn-primary bk-pay-go" onClick=${() => go(npay)}><span>${PAY.payButton}</span></button>`;
+  }
+  else if (st === 'paid') body = html`<${Notice} title=${PAY.paidTitle}>${PAY.paidText}</${Notice}>`;
+  else if (st === 'closed' || st === 'not_found') body = html`<${Notice} title=${PAY.goneTitle}>${PAY.goneText}</${Notice}><${WhatsAppMe} primary />`;
+  else if (st === 'early') body = html`<${Notice} title=${PAY.earlyTitle}>${PAY.earlyText}</${Notice}><${WhatsAppMe} />`;
+  else body = html`<${Notice} title=${PAY.failTitle}>${PAY.failText}</${Notice}>
+    <button type="button" class="btn btn-primary bk-retry" onClick=${() => go(null)}><span>${TEXT.retry}</span></button>
+    <${WhatsAppMe} />`;
+  return html`<${Shell} backTo=${null}>${body}</${Shell}>`;
+}
+
+function PaidScreen() {
+  return html`<${Shell} backTo=${null}>
+    <${Notice} title=${PAY.thanksTitle}>${PAY.thanksText}</${Notice}>
+  </${Shell}>`;
+}
+
 const treatName = (a) => nameOf((a.items || []).map((it) => it.name).join(' + '));
 
 function MyScreen({ token }) {
@@ -753,7 +812,9 @@ function App() {
     live.load().then((x) => { CFG = x.cfg; setServices(x.services.filter((s) => publicMode(s, CFG))); }, (err) => { console.warn('booking_open', err); setFailed(true); });
   };
   const isMy = r.seg[0] === 'my';
-  useEffect(() => { if (!isMy && !started.current) load(); }, [isMy]);
+  const isPay = r.seg[0] === 'pay' || r.seg[0] === 'paid';
+  useEffect(() => { if (!isMy && !isPay && !started.current) load(); }, [isMy, isPay]);
+  if (isPay) return html`<div key=${r.key}>${r.seg[0] === 'paid' ? html`<${PaidScreen} />` : html`<${PayScreen} token=${r.seg[1] || ''} />`}</div>`;
   if (isMy) {
     const view = r.seg[2] === 'move' ? html`<${MoveScreen} token=${r.seg[1] || ''} query=${r.query} />` : html`<${MyScreen} token=${r.seg[1] || ''} />`;
     return html`<div key=${r.key}>${view}</div>`;
@@ -812,6 +873,12 @@ async function boot() {
       const client = globalThis.supabase.createClient(cfg.url, cfg.key, CLIENT_OPTIONS);
       live = createRemoteSource(createBookRemote(client), BOOK);
       my = createMyRemote(client);
+      payLink = async (link, back, payments) => {
+        const body = Number.isInteger(payments) ? { link, back, payments } : { link, back };
+        const { data, error } = await client.functions.invoke('pay', { body });
+        if (error) throw error;
+        return data;
+      };
     } catch (err) {
       console.warn('הספרייה לא נטענה', err);
       render(html`<${OfflineScreen} onRetry=${() => location.reload()} />`, root);

@@ -218,7 +218,7 @@ function ApptForm({ id, query, data, backTo }) {
     try {
       const s = getStore();
       const [dayAppts, blocks] = await Promise.all([s.listAppointments({ from: date, to: date }), s.listBlocks()]);
-      const cand = { date, startMin, durationMin, items };
+      const cand = { date, startMin, durationMin, items, homeVisit: (appt && appt.homeVisit) || null };
       const found = findConflicts(cand, dayAppts, expandBlocks(blocks, date, date), { ignoreApptId: id, bufferMin: settings.bufferMin });
       if (found.length) {
         const real = found.some((c) => c.type !== 'buffer');

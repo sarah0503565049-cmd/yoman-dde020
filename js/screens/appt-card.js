@@ -20,6 +20,7 @@ import { fmtDateLong, fmtDayMonth, fmtTime, fmtDuration, todayYmd, nowMin } from
 import { methodsOn, unpayWarning, invoiceNoOf } from '../lib/invoices.js';
 import { REVIEW_LINE } from '../lib/online-text.js';
 import { GROW_METHOD, growPayOn, payState, backUrl } from '../lib/grow-pay.js';
+import { maxPayments, seriesIdsOf, growMissing } from '../lib/pay-plan.js';
 import { syncInfo } from '../boot.js';
 import { waOpen } from '../lib/wa-open.js';
 import { ownerTouch } from '../lib/bot-touch.js';
@@ -47,7 +48,7 @@ async function confirmRestore(a) {
   ]);
   const names = new Map(clients.map((c) => [c.id, c.name]));
   const found = findConflicts(
-    { date: a.date, startMin: a.startMin, durationMin: a.durationMin, items: a.items },
+    { date: a.date, startMin: a.startMin, durationMin: a.durationMin, items: a.items, homeVisit: a.homeVisit || null },
     appts, expandBlocks(blocks, a.date, a.date),
     { ignoreApptId: a.id, bufferMin: settings.bufferMin },
   );
@@ -66,7 +67,7 @@ async function confirmRestore(a) {
   return pick === true;
 }
 
-function TillSheet({ open, appt, methods, growOn, products, onClose }) {
+function TillSheet({ open, appt, client, methods, growOn, products, seriesIds, onClose }) {
   const [method, setMethod] = useState(null);
   const [items, setItems] = useState(appt.items || []);
   const itemsRef = useRef(items);
@@ -80,10 +81,11 @@ function TillSheet({ open, appt, methods, growOn, products, onClose }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [grow, setGrow] = useState(null); // { ref, url, amount, state }
+  const [npay, setNpay] = useState(1);     // מספר התשלומים באשראי (08/12/2026): עד 3, ועד 6 כשיש סדרה בתור
 
   useEffect(() => {
     if (open) {
-      setMethod(null); setTip(null); setView('till'); setReason(null); setFnote(''); setErr(''); setBusy(false); setGrow(null); setPq('');
+      setMethod(null); setTip(null); setView('till'); setReason(null); setFnote(''); setErr(''); setBusy(false); setGrow(null); setPq(''); setNpay(1);
       setItems(appt.items || []); itemsRef.current = appt.items || []; dirty.current = false;
     }
   }, [open]);
@@ -102,6 +104,9 @@ function TillSheet({ open, appt, methods, growOn, products, onClose }) {
     if (now) saveItems().catch((e) => toast(errText(e)));
   };
   const total = apptTotal({ items });
+  const maxPay = maxPayments(items, seriesIds);
+  const payments = Math.min(npay, maxPay);
+  const missing = growMissing(client);
   const close = () => { saveItems().catch((e) => toast(errText(e))); onClose(); };
 
   const growRef = grow && grow.ref;
@@ -132,7 +137,7 @@ function TillSheet({ open, appt, methods, growOn, products, onClose }) {
     setErr('');
     try {
       await saveItems();
-      const r = await syncInfo().pay({ apptId: appt.id, total, tip: Number(tip) || 0, payments: 1, back: backUrl(window.location) });
+      const r = await syncInfo().pay({ apptId: appt.id, total, tip: Number(tip) || 0, payments, back: backUrl(window.location) });
       if (w && !w.closed) { try { w.opener = null; w.location.href = r.url; } catch { /* הכפתור "לפתוח שוב" נשאר */ } }
       setGrow({ ref: r.ref, url: r.url, amount: r.amount, state: 'waiting' });
       setView('grow');
@@ -214,6 +219,10 @@ function TillSheet({ open, appt, methods, growOn, products, onClose }) {
       <${Field} label="טיפ">
         <${NumberInput} value=${tip} onChange=${setTip} suffix="₪" placeholder="לא חובה" />
       </${Field}>
+      ${viaGrow && html`<${Field} label="מספר תשלומים">
+        <${Chips}>${Array.from({ length: maxPay }, (_, i) => i + 1).map((n) => html`<${Chip} key=${n} active=${payments === n} disabled=${busy} onClick=${() => setNpay(n)}>${n}</${Chip}>`)}</${Chips}>
+      </${Field}>`}
+      ${viaGrow && missing.length > 0 && html`<${Notice}>בכרטיס חסר ${missing.join(' ו')}, ולכן בדף של גרואו יבקשו שם וטלפון. אפשר להשלים בכרטיס לפני התשלום.</${Notice}>`}
       ${err && html`<${Notice} kind="danger">${err}</${Notice}>`}
       ${viaGrow && html`<${TextButton} class="till-free" disabled=${busy} onClick=${pay}>נרשם ששולם בלי גרואו</${TextButton}>`}
       ${!appt.everPaid && html`<${TextButton} class="till-free" onClick=${() => setView('free')}>סגירה ללא תשלום</${TextButton}>`}`}
@@ -295,7 +304,7 @@ export default function ApptCard({ params }) {
     const appt = await s.getAppointment(params.id);
     if (!appt) return { appt: null };
     const [client, settings, services] = await Promise.all([s.getClient(appt.clientId), s.getSettings(), s.listServices()]);
-    return { appt, client, settings, products: services.filter((x) => x.kind === 'product') };
+    return { appt, client, settings, products: services.filter((x) => x.kind === 'product'), seriesIds: seriesIdsOf(services) };
   }, [params.id]);
 
   const [tillOpen, setTillOpen] = useState(false);
@@ -522,6 +531,6 @@ export default function ApptCard({ params }) {
     </${Section}>`}
 
     <${CancelSheet} open=${cancelOpen} busy=${cancelBusy} onClose=${() => setCancelOpen(false)} onSubmit=${cancel} />
-    <${TillSheet} open=${tillOpen} appt=${appt} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} products=${data.products} onClose=${() => setTillOpen(false)} />
+    <${TillSheet} open=${tillOpen} appt=${appt} client=${data.client} seriesIds=${data.seriesIds} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} products=${data.products} onClose=${() => setTillOpen(false)} />
   </${Page}>`;
 }
