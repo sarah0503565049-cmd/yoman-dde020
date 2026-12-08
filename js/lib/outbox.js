@@ -16,6 +16,7 @@ export const WINDOWS = {
   reviewHours: 16,                     // 15: עד 12:00 למחרת (20:00 + 16 שעות). יומיים אחרי לא שולחים
   payReminderDays: 5,                  // 18: עד חמישה ימים אחרי השעה שלו
   comeBackDays: 7,                     // 19: שבוע אחרי השעה שלו. בהפעלה ראשונה כלום ממה שקדם להפעלה
+  receiptDays: 14,
 };
 
 export const NOT_DERIVED = {
@@ -200,7 +201,12 @@ export function computeOutbox(state, now, opt = {}) {
     if (a.invoice && a.invoice.no && invoiceLink(a) && !markOn(a, 'receipt', false) && !markOn(a, 'receipt-later', false)) {
       const w = wallOf(a.invoice.at);
       if (!w) out.dropped.push({ key: `${a.id}|receipt`, msgId: 'receipt', reason: 'no-invoice-time' });
-      else push(apptCand(a, w.date === a.date ? 'receipt' : 'receipt-later', { dueAt: w, expireAt: dayEnd(w), eventAt: true }));
+      else {
+        push(apptCand(a, now.date === a.date ? 'receipt' : 'receipt-later', {
+          key: `${a.id}|receipt|${a.date}T${a.startMin}`,
+          dueAt: w, expireAt: plus(w, WINDOWS.receiptDays * 1440), eventAt: true,
+        }));
+      }
     }
 
     if (isVisit(a) && a.date <= now.date) {
