@@ -8,6 +8,7 @@ import { expandBlocks } from '../lib/recur.js';
 import { cleanInvoiceNo } from '../lib/invoices.js';
 import { publicMode, slotLength, freeStarts, bookableDays, cleanName, sameName, ONLINE_MIN_NOTICE_MIN, minGapFor } from '../lib/booking.js';
 import { SYNC_STATES, SYNC_CANCEL_REASON } from '../lib/launch-file.js';
+import { planMerge } from '../lib/merge-clients.js';
 import { buildSeed, SERVICE_PATCH, NAME_PATCH } from './seed.js';
 import { addHistory } from './seed-history.js';
 
@@ -229,6 +230,23 @@ export function createStore({ storage, today, history = false } = {}) {
       db.clients[idx] = { ...db.clients[idx], ...clone(patch || {}), id };
       write(db);
       return clone(db.clients[idx]);
+    },
+
+    async mergeClients({ keepId, dropId, phoneFrom, nameFrom } = {}) {
+      const db = read();
+      const keep = db.clients.find((x) => x.id === keepId);
+      const drop = keepId === dropId ? keep : db.clients.find((x) => x.id === dropId);
+      const plan = planMerge({ keep, drop, appts: db.appointments, phoneFrom, nameFrom, at: nowIso(), newToken });
+      db.clients = db.clients.map((c) => (c.id === keepId ? plan.client : c.id === dropId ? plan.archived : c));
+      const byId = new Map(plan.changes.map((ch) => [ch.id, ch]));
+      for (const a of db.appointments) {
+        const ch = byId.get(a.id);
+        if (!ch) continue;
+        if (ch.clientId) a.clientId = ch.clientId;
+        if (ch.token) a.token = ch.token;
+      }
+      write(db);
+      return { client: clone(plan.client), moved: plan.moved, newLinks: plan.newLinks };
     },
 
     async listAppointments({ from, to, clientId, includeCancelled = false } = {}) {

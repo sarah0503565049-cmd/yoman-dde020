@@ -1,5 +1,5 @@
 
-import { html } from '../../vendor/preact-htm.js';
+import { html, useEffect } from '../../vendor/preact-htm.js';
 import {
   Page, Section, Button, IconButton, Notice, List, Row, Card, Empty, Loader, StatusBadge, Money,
 } from '../ui/bits.js';
@@ -14,6 +14,8 @@ import { getStore } from '../data/store.js';
 import { toast } from '../ui/bits.js';
 import { genderOnSave } from '../lib/gender.js';
 import { GenderChips } from '../ui/gender-chips.js';
+import { mergedTarget } from '../lib/merge-clients.js';
+import { replace } from '../router.js';
 
 async function saveGender(client, g) {
   try {
@@ -30,13 +32,19 @@ export default function ClientCard({ params }) {
   const id = params.id;
   const { data, loading } = useData(async (s) => {
     const client = await s.getClient(id);
+    if (client && client.mergedInto) {
+      const target = mergedTarget(new Map((await s.exportAll()).clients.map((c) => [c.id, c])), id);
+      if (target) return { client, appts: [], products: new Set(), target: target.id };
+    }
     const appts = client ? await s.listAppointments({ clientId: id, includeCancelled: true }) : [];
     const products = new Set((await s.listServices({ includeInactive: true })).filter((x) => x.kind === 'product').map((x) => x.id));
     return { client, appts, products };
   }, [id]);
+  const target = data && data.target;
+  useEffect(() => { if (target) replace('/client/' + target); }, [target]);
 
-  if (!data) {
-    return html`<${Page} title="כרטיס" em="לקוח/ה" back backTo="/clients">${loading && html`<${Loader} />`}</${Page}>`;
+  if (!data || target) {
+    return html`<${Page} title="כרטיס" em="לקוח/ה" back backTo="/clients">${(loading || target) && html`<${Loader} />`}</${Page}>`;
   }
   const { client, appts, products } = data;
   if (!client || client.deletedAt) {
@@ -83,6 +91,7 @@ export default function ClientCard({ params }) {
     <div class="cl-actions">
       <${Button} href=${'/appt/new?client=' + client.id}>תור חדש</${Button}>
       <${Button} kind="soft" href=${'/client/' + client.id + '/edit'}>עריכה</${Button}>
+      <${Button} kind="soft" href=${'/client/' + client.id + '/merge'}>איחוד עם כרטיס אחר</${Button}>
     </div>
 
     ${summary.length > 0 && html`<${Section} title="סיכום טיפולים">

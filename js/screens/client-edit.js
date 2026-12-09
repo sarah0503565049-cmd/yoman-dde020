@@ -87,7 +87,10 @@ function ClientForm({ client }) {
         const who = m.includes(': ') ? m.split(': ').slice(1).join(': ') : '';
         setErr({
           phone: html`<span class="dup-msg">${m}</span>
-            <${TextButton} onClick=${() => go('/client/' + e.clientId)}>${'לכרטיס של ' + who}</${TextButton}>`,
+            <span class="dup-actions">
+              <${TextButton} onClick=${() => go('/client/' + e.clientId)}>${'לכרטיס של ' + who}</${TextButton}>
+              ${!isNew && html`<${TextButton} onClick=${() => go('/client/' + client.id + '/merge?with=' + encodeURIComponent(e.clientId))}>איחוד עם הכרטיס הזה</${TextButton}>`}
+            </span>`,
         });
       } else if (m.includes('שם')) setErr({ name: m });
       else if (m.includes('טלפון')) setErr({ phone: m });

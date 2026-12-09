@@ -64,3 +64,19 @@
 .item-img-circle { flex: none; width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--gold-soft); }
 .item-img-circle.is-empty { display: grid; place-items: center; background: var(--cream); color: var(--ink); }
 .item-img-actions { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--g1); }
+
+.mg-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--g2); align-items: stretch; }
+.mg-card { gap: var(--g1); min-width: 0; }
+.mg-name { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--espresso); overflow-wrap: anywhere; text-align: start; }
+.mg-phone { font-weight: 600; color: var(--espresso); font-variant-numeric: tabular-nums; text-align: start; }
+.mg-since { font-size: var(--fs-sub); color: var(--ink); text-align: start; }
+.mg-stats { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: var(--g1); border-top: 1px solid var(--line); }
+.mg-stat { display: flex; align-items: baseline; justify-content: space-between; gap: var(--g1); font-size: var(--fs-sub); color: var(--ink); }
+.mg-stat b, .mg-stat .money { font-weight: 700; color: var(--terracotta-deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mg-radio { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--olive-deep); background: var(--card); }
+.mg-opt.is-active { background: var(--olive-soft); }
+.mg-opt.is-active .mg-radio { background: var(--olive-deep); box-shadow: inset 0 0 0 4px var(--card); }
+.mg-opt:focus-visible { outline: 3px solid var(--olive-deep); outline-offset: -3px; }
+.mg-foot-note { text-align: start; margin-bottom: var(--g1); }
+.mg-final { font-weight: 700; color: var(--espresso); text-align: start; }
+.dup-actions { display: flex; flex-wrap: wrap; gap: 0 var(--g3); }

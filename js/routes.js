@@ -14,6 +14,7 @@ export const ROUTES = [
   { path: '/clients', file: 'clients', tab: 'clients', title: 'לקוחות' },
   { path: '/client/new', file: 'client-edit', title: 'לקוח/ה', em: 'חדש/ה', backTo: '/clients' },
   { path: '/client/:id/edit', file: 'client-edit', title: 'עריכת', em: 'לקוח/ה', backTo: '/client/:id' },
+  { path: '/client/:id/merge', file: 'client-merge', title: 'איחוד', em: 'כרטיסים', backTo: '/client/:id' },
   { path: '/client/:id', file: 'client-card', title: 'כרטיס', em: 'לקוח/ה', backTo: '/clients' },
 
   { path: '/items', file: 'items', title: 'פריטים', backTo: '/more' },
