@@ -10,7 +10,7 @@ import { back as routerBack, go, afterPendingPop } from '../router.js';
 import { getStore } from '../data/store.js';
 import {
   STATUS, CANCELLED_BY, FREE_REASONS, apptTotal, apptDiscount, apptEnd, findConflicts, formatPhone, callReminderOn, callDaysOf, callDate,
-  forLine, addProduct, isProductItem, itemLabel, isPast,
+  forLine, addProduct, isProductItem, itemLabel, isPast, futureAppts, nextApptLine,
 } from '../lib/model.js';
 import { payReminderNow, markFor, markPatch } from '../lib/outbox.js';
 import { waLink } from '../lib/senders.js';
@@ -67,7 +67,7 @@ async function confirmRestore(a) {
   return pick === true;
 }
 
-function TillSheet({ open, appt, client, methods, growOn, products, seriesIds, onClose }) {
+function TillSheet({ open, appt, client, methods, growOn, products, seriesIds, nextAppt = null, onClose }) {
   const [method, setMethod] = useState(null);
   const [items, setItems] = useState(appt.items || []);
   const itemsRef = useRef(items);
@@ -201,8 +201,11 @@ function TillSheet({ open, appt, client, methods, growOn, products, seriesIds, o
   return html`<${Sheet} open=${open} onClose=${close} title=${title} footer=${footer}>
     ${view === 'done' && html`<div class="till-done">
       <${Notice} icon="check" title=${doneKind === 'free' ? 'נסגר ללא תשלום' : 'נרשם ששולם'} />
-      <${Button} onClick=${() => { close(); go(nextApptPath(appt)); }}>לקבוע את התור הבא</${Button}>
-      <${Button} kind="soft" onClick=${close}>סיום</${Button}>
+      ${nextAppt
+        ? html`<p class="ac-note">${nextApptLine(nextAppt)}</p>
+          <${Button} onClick=${close}>סיום</${Button}>`
+        : html`<${Button} onClick=${() => { close(); go(nextApptPath(appt)); }}>לקבוע את התור הבא</${Button}>
+          <${Button} kind="soft" onClick=${close}>סיום</${Button}>`}
     </div>`}
     ${view === 'till' && html`
       <div class="till-lines">
@@ -303,8 +306,10 @@ export default function ApptCard({ params }) {
   const { data, loading } = useData(async (s) => {
     const appt = await s.getAppointment(params.id);
     if (!appt) return { appt: null };
-    const [client, settings, services] = await Promise.all([s.getClient(appt.clientId), s.getSettings(), s.listServices()]);
-    return { appt, client, settings, products: services.filter((x) => x.kind === 'product'), seriesIds: seriesIdsOf(services) };
+    const [client, settings, services, later, clients] = await Promise.all([s.getClient(appt.clientId), s.getSettings(), s.listServices(),
+      s.listAppointments({ from: appt.date }), s.listClients()]);
+    const nextAppt = futureAppts(later, clients, { date: appt.date, min: appt.startMin }, { exceptId: appt.id }).nextFor(appt.clientId);
+    return { appt, client, settings, nextAppt, products: services.filter((x) => x.kind === 'product'), seriesIds: seriesIdsOf(services) };
   }, [params.id]);
 
   const [tillOpen, setTillOpen] = useState(false);
@@ -376,6 +381,9 @@ export default function ApptCard({ params }) {
     fn();
   };
   const link = (path) => (e) => { e.preventDefault(); leaveThen(() => go(path)); };
+  const nextBtn = () => (data && data.nextAppt
+    ? html`<p class="ac-note">${nextApptLine(data.nextAppt)}</p>`
+    : html`<${Button} kind="soft" href=${nextApptPath(appt)} onClick=${link(nextApptPath(appt))}>לקבוע את התור הבא</${Button}>`);
 
   const act = async (fn, okText) => {
     try {
@@ -507,14 +515,14 @@ export default function ApptCard({ params }) {
     ${paid && html`<div class="ac-actions">
       <p class="ac-paid">שולם · ${p ? p.method : ''} · ${fmtMoney(p ? p.amount : apptTotal(appt))}${p && p.tip > 0 ? ' · טיפ ' + fmtMoney(p.tip) : ''}</p>
       ${invoiceNoOf(appt) && html`<p class="ac-note">מספר החשבונית: ${invoiceNoOf(appt)}${appt.invoice && appt.invoice.url ? html` · <a href=${appt.invoice.url} target="_blank" rel="noopener">לחשבונית</a>` : ''}</p>`}
-      <${Button} kind="soft" href=${nextApptPath(appt)} onClick=${link(nextApptPath(appt))}>לקבוע את התור הבא</${Button}>
+      ${nextBtn()}
       <${Button} kind="danger" onClick=${unpay}>ביטול התשלום</${Button}>
     </div>`}
 
     ${free && html`<div class="ac-actions">
       <p class="ac-paid">נסגר ללא תשלום · ${(appt.freeReason && FREE_REASONS[appt.freeReason.kind]) || ''}</p>
       ${appt.freeReason && appt.freeReason.note && html`<p class="ac-note is-usertext">${appt.freeReason.note}</p>`}
-      <${Button} kind="soft" href=${nextApptPath(appt)} onClick=${link(nextApptPath(appt))}>לקבוע את התור הבא</${Button}>
+      ${nextBtn()}
       <${Button} kind="danger" onClick=${reopen}>פתיחה מחדש</${Button}>
     </div>`}
 
@@ -531,6 +539,6 @@ export default function ApptCard({ params }) {
     </${Section}>`}
 
     <${CancelSheet} open=${cancelOpen} busy=${cancelBusy} onClose=${() => setCancelOpen(false)} onSubmit=${cancel} />
-    <${TillSheet} open=${tillOpen} appt=${appt} client=${data.client} seriesIds=${data.seriesIds} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} products=${data.products} onClose=${() => setTillOpen(false)} />
+    <${TillSheet} open=${tillOpen} appt=${appt} client=${data.client} nextAppt=${data.nextAppt} seriesIds=${data.seriesIds} methods=${methodsOn(settings, todayYmd())} growOn=${growPayOn(settings, syncInfo())} products=${data.products} onClose=${() => setTillOpen(false)} />
   </${Page}>`;
 }

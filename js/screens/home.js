@@ -180,7 +180,7 @@ export default function Home() {
     <${IncomeChart} appts=${appts} today=${today} services=${data.services} settings=${settings} />
     ${newBtn}
     <${OutboxLine} />
-    <${BotCard} settings=${settings} />
+    <${BotCard} settings=${settings} appts=${appts} clients=${data.clients} />
 
     <${Tiles}>
       <${Tile} label="תורים היום" value=${todays.length} />

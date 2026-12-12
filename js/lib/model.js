@@ -1,5 +1,5 @@
 
-import { addDays, diffDays, dow } from './time.js';
+import { addDays, diffDays, dow, fmtDateLong, fmtTime } from './time.js';
 import { isYomTov } from './booking.js';
 
 export const STATUS = {
@@ -123,6 +123,47 @@ export const canSendMarketing = (client) => !!client && !client.deletedAt && !cl
 
 export const canSendService = (client) => !!client && !client.deletedAt;
 
+export const FUTURE_STATUSES = ['pending', 'booked', 'confirmed'];
+export const nextApptLine = (a) => `התור הבא כבר ביומן: ${fmtDateLong(a.date)}, ${fmtTime(a.startMin)}`;
+export function futureAppts(appts, clients, after, { exceptId = null } = {}) {
+  const list = clients instanceof Map ? [...clients.values()] : Array.isArray(clients) ? clients : Object.values(clients || {});
+  const phoneOfId = new Map();
+  const idsByPhone = new Map();
+  for (const c of list) {
+    if (!c || !c.id) continue;
+    const p = normalizePhone(c.phone);
+    if (!p) continue;
+    phoneOfId.set(c.id, p);
+    if (!idsByPhone.has(p)) idsByPhone.set(p, new Set());
+    idsByPhone.get(p).add(c.id);
+  }
+  const later = (a) => a.date > after.date || (a.date === after.date && Number(a.startMin) > after.min);
+  const best = new Map();
+  for (const a of appts || []) {
+    if (!a || !a.clientId || a.id === exceptId || !FUTURE_STATUSES.includes(a.status) || !later(a)) continue;
+    const b = best.get(a.clientId);
+    if (!b || a.date < b.date || (a.date === b.date && a.startMin < b.startMin)) best.set(a.clientId, a);
+  }
+  const earliest = (ids) => {
+    let out = null;
+    for (const id of ids) {
+      const a = best.get(id);
+      if (a && (!out || a.date < out.date || (a.date === out.date && a.startMin < out.startMin))) out = a;
+    }
+    return out;
+  };
+  return {
+    nextFor: (clientId) => {
+      const p = phoneOfId.get(clientId);
+      return earliest(p ? [clientId, ...idsByPhone.get(p)] : [clientId]);
+    },
+    hasPhone: (phone) => {
+      const p = normalizePhone(phone);
+      return !!p && !!idsByPhone.get(p) && !!earliest(idsByPhone.get(p));
+    },
+  };
+}
+
 export function needsNextAppointment(appts, clientsById, today, settings) {
   const get = (id) => (clientsById instanceof Map ? clientsById.get(id) : clientsById[id]);
   const byClient = new Map();
@@ -132,14 +173,11 @@ export function needsNextAppointment(appts, clientsById, today, settings) {
     byClient.get(a.clientId).push(a);
   }
   const out = [];
+  const future = futureAppts(appts, clientsById, { date: today, min: -1 });
   for (const [clientId, list] of byClient) {
     const c = get(clientId);
     if (!c || c.deletedAt) continue;
-    const hasNext = list.some((a) => {
-      if (!['pending', 'booked', 'confirmed'].includes(a.status)) return false;
-      return a.date >= today;
-    });
-    if (hasNext) continue;
+    if (future.nextFor(clientId)) continue;
     let last = null;
     for (const a of list) {
       if (!isVisit(a) || a.date > today) continue;

@@ -4,7 +4,7 @@ import { Section, Card, Button, IconButton, List, Notice, toast, confirmSheet } 
 import { syncInfo } from '../boot.js';
 import { getStore } from '../data/store.js';
 import { todayYmd, nowMin, fmtTime, fmtDayMonth, addDays } from '../lib/time.js';
-import { formatPhone } from '../lib/model.js';
+import { formatPhone, futureAppts } from '../lib/model.js';
 import { waLink } from '../lib/senders.js';
 import { waOpen } from '../lib/wa-open.js';
 import { ownerTouch } from '../lib/bot-touch.js';
@@ -24,13 +24,13 @@ export function demoNotes(today) {
   ];
 }
 
-export function botView(notes, today) {
+export function botView(notes, today, hasAppt = null) {
   const list = (notes || []).slice().sort((a, b) => a.id - b.id);
   const callbacks = list.filter((n) => n.kind === 'callback' && !n.done_at);
   const booked = list.filter((n) => n.kind === 'booked' && n.day === today);
   const bookedPhones = new Set(booked.map((n) => n.phone));
   const asked = new Map();
-  for (const n of list.filter((x) => x.kind === 'asked' && x.day === today && !bookedPhones.has(x.phone))) {
+  for (const n of list.filter((x) => x.kind === 'asked' && x.day === today && !bookedPhones.has(x.phone) && !(hasAppt && hasAppt(x.phone)))) {
     const a = asked.get(n.phone) || { ...n, what: [] };
     if (!a.what.includes(n.text)) a.what.push(n.text);
     asked.set(n.phone, a);
@@ -59,7 +59,7 @@ const contact = (n) => html`
   ${n.phone && html`<${IconButton} icon="phone" label="חיוג" href=${'tel:' + n.phone} />`}
   ${n.phone && html`<${IconButton} icon="whatsapp" label="וואטסאפ" ...${waOpen(waLink(n.phone))} onClick=${() => ownerTouch(syncInfo(), n.phone)} />`}`;
 
-export function BotCard({ settings }) {
+export function BotCard({ settings, appts = null, clients = null }) {
   const today = todayYmd();
   const real = syncInfo();
   const api = real && real.bot;
@@ -87,7 +87,8 @@ export function BotCard({ settings }) {
   }, [api]);
 
   const bot = (settings && settings.bot) || null;
-  const v = botView(state.notes, today);
+  const future = appts && clients ? futureAppts(appts, clients, { date: today, min: -1 }) : null;
+  const v = botView(state.notes, today, future && future.hasPhone);
   if (!demo && !bot && !v.callbacks.length) return null;
 
   const on = !!(bot && bot.on === true);

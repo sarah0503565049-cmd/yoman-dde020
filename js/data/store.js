@@ -279,6 +279,11 @@ export function createStore({ storage, today, history = false } = {}) {
         out.everPaid = !!(prev.everPaid || out.everPaid); // לא מנקים אף פעם
         if (prev.token) out.token = prev.token; // הקישור שכבר נשלח ללקוח/ה ממשיך לעבוד
         if (prev.status === 'pending' && (out.status === 'booked' || out.status === 'confirmed') && !out.approvedAt) out.approvedAt = nowIso();
+        if (prev.date !== out.date || Number(prev.startMin) !== Number(out.startMin)) {
+          const sameDay = typeof prev.rescheduledAt === 'string' && prev.rescheduledAt.slice(0, 10) === nowIso().slice(0, 10);
+          out.rescheduledFrom = sameDay && prev.rescheduledFrom ? prev.rescheduledFrom : { date: prev.date, startMin: prev.startMin };
+          out.rescheduledAt = nowIso();
+        }
       }
       if (!out.token) out.token = newToken();
       if (prev) db.appointments[idx] = out; else db.appointments.push(out);

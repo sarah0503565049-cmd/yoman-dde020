@@ -5,7 +5,7 @@ import {
   reminderTimes, reviewTime, afterCareFor, afterCareTime, payReminderTime, comeBackTime, birthdayTime,
   isQuiet, outOfQuiet, LINKS,
 } from './messages.js';
-import { apptTotal, apptTravel, awaitsPayment, firstVisitIds, isVisit, normalizePhone } from './model.js';
+import { apptTotal, apptTravel, awaitsPayment, firstVisitIds, isVisit, normalizePhone, futureAppts } from './model.js';
 
 export const WINDOWS = {
   reminder24EndBeforeStartMin: 120,    // 5ב: לא שולחים פחות משעתיים לפני התור
@@ -223,6 +223,7 @@ export function computeOutbox(state, now, opt = {}) {
     }
   }
 
+  const future = futureAppts(appts, clients, now);
   for (const [clientId, list] of byClient) {
     const client = clients.get(clientId);
     if (!client) continue;
@@ -237,9 +238,8 @@ export function computeOutbox(state, now, opt = {}) {
     }
     const last = visits[visits.length - 1];
     if (last && !last.noFollowUp && !client.callBefore) {
-      const future = list.some((a) => ['pending', 'booked', 'confirmed'].includes(a.status) && abs({ date: a.date, min: a.startMin }) > nowAbs);
       const markKey = `come-back:${last.id}`;
-      if (!future && !(client.msgs && client.msgs[markKey])) {
+      if (!future.nextFor(clientId) && !(client.msgs && client.msgs[markKey])) {
         const dueAt = comeBackTime(last, client, settings);
         push({
           msgId: 'come-back', apptId: last.id, clientId, target: 'client', markId: clientId, markKey, appt: null,
